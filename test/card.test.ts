@@ -88,3 +88,21 @@ describe('energie-eau-card with statistics', () => {
     el.remove();
   });
 });
+
+describe('energie-eau-card animations', () => {
+  it('puts a dot on each active flow, faster for more power', async () => {
+    const el = await mount();
+    const dots = [...el.shadowRoot!.querySelectorAll('circle.dot animateMotion')];
+    // solar, grid, water, 3 devices with power, « Autres »
+    expect(dots.length).toBe(7);
+    const durs = dots.map((d) => Number.parseFloat(d.getAttribute('dur')!));
+    expect(Math.min(...durs)).toBeGreaterThanOrEqual(0.5);
+    expect(Math.max(...durs)).toBeLessThanOrEqual(6);
+  });
+
+  it('has no dot when animation is off', async () => {
+    const el = await mount({ ...baseConfig, animation: false });
+    expect(el.shadowRoot!.querySelectorAll('circle.dot')).toHaveLength(0);
+    expect(el.shadowRoot!.querySelectorAll('path.flow.active').length).toBeGreaterThan(0);
+  });
+});
