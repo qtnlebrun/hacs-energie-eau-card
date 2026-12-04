@@ -169,6 +169,9 @@ export const styles = css`
   .narrow .dname {
     font-size: 12px;
   }
+  .narrow .low-carbon {
+    font-size: 11px;
+  }
   .narrow .mix {
     display: none;
   }

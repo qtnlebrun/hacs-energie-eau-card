@@ -106,3 +106,40 @@ describe('energie-eau-card animations', () => {
     expect(el.shadowRoot!.querySelectorAll('path.flow.active').length).toBeGreaterThan(0);
   });
 });
+
+describe('energie-eau-card tariff ring', () => {
+  it('draws one arc per tariff used, outside the low-carbon ring', async () => {
+    const hour = 3_600_000;
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const t0 = start.getTime();
+    const hass = sampleHass();
+    for (const [id, v] of [['sensor.grid_energy_offpeak', '13'], ['sensor.grid_energy_peak', '22']] as const) {
+      hass.states[id] = { entity_id: id, state: v, attributes: { unit_of_measurement: 'kWh' } };
+    }
+    hass.callWS = (async () => ({
+      'sensor.grid_energy_offpeak': [
+        { start: t0 - hour, end: t0, change: 0, state: 10 },
+        { start: t0, end: t0 + hour, change: 3, state: 13 },
+      ],
+      'sensor.grid_energy_peak': [
+        { start: t0 - hour, end: t0, change: 0, state: 21 },
+        { start: t0, end: t0 + hour, change: 1, state: 22 },
+      ],
+      'sensor.fossil': [{ start: t0, end: t0 + hour, mean: 20 }],
+    })) as HomeAssistant['callWS'];
+    const el = document.createElement('energie-eau-card') as EnergieEauCard;
+    el.setConfig({ ...baseConfig, tariffs: { preset: 'tempo' } } as never);
+    el.hass = hass;
+    document.body.appendChild(el);
+    await new Promise((r) => setTimeout(r, 0));
+    await el.updateComplete;
+
+    const radii = [...el.shadowRoot!.querySelectorAll('svg.flows circle:not(.dot)')].map((c) => Number(c.getAttribute('r')));
+    const R = Math.min(...radii) - 6; // innermost ring is at R + 6
+    expect(radii.filter((r) => r === R + 6).length).toBeGreaterThan(0); // low-carbon / house
+    expect(radii.filter((r) => r > R + 6)).toHaveLength(2); // HC Bleu + HP Bleu
+    expect(el.shadowRoot!.querySelector('button.node[title*="HC Bleu"]')).not.toBeNull();
+    el.remove();
+  });
+});

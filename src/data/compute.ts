@@ -136,7 +136,8 @@ export function computePeriod(
   const counter = (id: string | undefined, current: number | null) =>
     id ? counterSeries(stats[id], periodStart, current) : null;
 
-  const grid = mergeSeries(config.grid.energyList.map((id) => counterSeries(stats[id], periodStart, kwh(id))));
+  const indexSeries = config.grid.energyList.map((id) => counterSeries(stats[id], periodStart, kwh(id)));
+  const grid = mergeSeries(indexSeries);
   const low = lowCarbonEnergy(
     grid,
     stats[config.low_carbon.fossil_percentage],
@@ -147,6 +148,7 @@ export function computePeriod(
 
   return {
     gridEnergy: grid.total,
+    gridIndexEnergy: indexSeries.map((x) => x.total),
     lowCarbonEnergy: low.energy,
     lowCarbonEstimatedHours: low.estimatedHours,
     solarEnergy: solar?.total ?? null,

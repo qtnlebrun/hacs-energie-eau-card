@@ -4,11 +4,13 @@
  */
 import type { NormalizedConfig } from './config';
 import type { HomeAssistant } from './types';
+import { tariffStyles } from './tariffs';
 import { numericState, stateOf, sumOrNull, toLitresPerMin, toWatts } from './units';
 
 /** Values over the selected period, filled by the statistics module (step 3). */
 export interface PeriodValues {
   gridEnergy: number | null; // kWh
+  gridIndexEnergy?: (number | null)[]; // kWh per grid index, same order as config.grid.energy
   lowCarbonEnergy: number | null; // kWh
   lowCarbonEstimatedHours?: number; // hours counted with the last known fossil share
   solarEnergy: number | null; // kWh
@@ -33,6 +35,13 @@ export interface DeviceView {
   other?: boolean;
 }
 
+export interface TariffPart {
+  name: string;
+  color: string;
+  energy: number; // kWh over the period
+  share: number; // 0..1 of the grid energy
+}
+
 export interface ViewModel {
   solar?: { power: number | null; energy: number | null; entity?: string };
   grid: {
@@ -44,6 +53,8 @@ export interface ViewModel {
     lowCarbonPower: number | null;
     lowCarbonEnergy: number | null;
     lowCarbonEstimatedHours: number;
+    /** Tariff ring parts, in config order, zero parts left out; undefined when not configured. */
+    tariffs?: TariffPart[];
   };
   water: { flow: number | null; volume: number | null; unit: 'L' | 'm3'; entity: string };
   home: { power: number | null; energy: number | null; mix: MixPart[]; mixBasis: 'energy' | 'power' };
@@ -114,6 +125,7 @@ export function buildModel(hass: HomeAssistant, config: NormalizedConfig, period
       lowCarbonPower,
       lowCarbonEnergy,
       lowCarbonEstimatedHours: period?.lowCarbonEstimatedHours ?? 0,
+      tariffs: config.tariffs ? buildTariffs(hass, config, period) : undefined,
     },
     water,
     home: { power: homePower, energy: homeEnergy, mix, mixBasis: byEnergy ? 'energy' : 'power' },
@@ -167,3 +179,16 @@ export function topDevices(
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const isCubic = (u: unknown) => typeof u === 'string' && /m³|m3/i.test(u);
+
+/** Energy per tariff over the period, in config order; empty until statistics arrive. */
+export function buildTariffs(hass: HomeAssistant, config: NormalizedConfig, period?: PeriodValues): TariffPart[] {
+  const energies = period?.gridIndexEnergy;
+  if (!config.tariffs || !energies) return [];
+  const styles = tariffStyles(config.grid.indexes, config.tariffs.preset, hass.states);
+  const total = energies.reduce<number>((a, v) => a + Math.max(0, v ?? 0), 0);
+  if (total <= 0) return [];
+  return styles
+    .map((st, i) => ({ ...st, energy: Math.max(0, energies[i] ?? 0) }))
+    .filter((t) => t.energy > 0)
+    .map((t) => ({ ...t, share: t.energy / total }));
+}

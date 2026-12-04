@@ -3,7 +3,7 @@ import { state } from 'lit/decorators.js';
 import { normalizeConfig, watchedEntities, type EnergieEauCardConfig, type NormalizedConfig } from './config';
 import { formatEnergy, formatFlow, formatPercent, formatPower, formatVolume } from './format';
 import { dotDuration, WATER_FLOW_MAX } from './animation';
-import { arc, CARD_HEIGHT, computeLayout, type Layout } from './layout';
+import { arc, CARD_HEIGHT, computeLayout, RING_GAP, RING_STEP, ringLengths, type Layout } from './layout';
 import { locale, strings } from './localize';
 import { computePeriod, statisticIds, type StatsResult } from './data/compute';
 import { fetchStatistics } from './data/statistics';
@@ -30,6 +30,10 @@ const MIX_COLOR: Record<MixKind, string> = {
   low_carbon: 'var(--eec-low-carbon)',
   fossil: 'var(--eec-grid)',
 };
+
+/** Rings drawn around the grid circle: low-carbon share, then tariffs. */
+const gridRings = (vm: ViewModel) =>
+  ((vm.grid.lowCarbonShare ?? 0) > 0 ? 1 : 0) + (vm.grid.tariffs?.length ? 1 : 0);
 
 export class EnergieEauCard extends LitElement {
   static styles = styles;
@@ -152,7 +156,10 @@ export class EnergieEauCard extends LitElement {
       ? computePeriod(this._hass, this._config, this._stats, this._statsStart)
       : undefined;
     const vm = buildModel(this._hass, this._config, period);
-    const L = computeLayout(this._width || 500, this._height);
+    const L = computeLayout(this._width || 500, this._height, {
+      gridRings: gridRings(vm),
+      homeRings: vm.home.mix.length ? 1 : 0,
+    });
 
     return html`
       <ha-card>
@@ -187,16 +194,41 @@ export class EnergieEauCard extends LitElement {
           : nothing
       }`;
     };
-    const RR = L.R + 6;
-    const ring = (cx: number, cy: number, parts: { color: string; start: number; share: number }[], track: boolean) => svg`
-      ${track ? svg`<circle cx=${cx} cy=${cy} r=${RR} fill="none" stroke="var(--eec-idle)" stroke-width="4"></circle>` : nothing}
+    const ring = (
+      cx: number,
+      cy: number,
+      radius: number,
+      parts: { color: string; start: number; share: number }[],
+      track: boolean,
+    ) => svg`
+      ${track ? svg`<circle cx=${cx} cy=${cy} r=${radius} fill="none" stroke="var(--eec-idle)" stroke-width="4"></circle>` : nothing}
       ${parts.map((p) => {
-        const a = arc(RR, p.start, p.share);
-        return svg`<circle cx=${cx} cy=${cy} r=${RR} fill="none" stroke=${p.color} stroke-width="4"
+        const a = arc(radius, p.start, p.share);
+        return svg`<circle cx=${cx} cy=${cy} r=${radius} fill="none" stroke=${p.color} stroke-width="4"
           stroke-dasharray=${a.dasharray} stroke-dashoffset=${a.dashoffset}
           transform="rotate(-90 ${cx} ${cy})"></circle>`;
       })}`;
-
+    const RR = L.R + RING_GAP;
+    const hasLow = (vm.grid.lowCarbonShare ?? 0) > 0;
+    const tariffParts = vm.grid.tariffs ?? [];
+    let tariffRing: unknown = nothing;
+    if (tariffParts.length) {
+      const radius = RR + (hasLow ? RING_STEP : 0);
+      const C = 2 * Math.PI * radius;
+      const lengths = ringLengths(tariffParts.map((p) => p.share), C);
+      let at = 0;
+      tariffRing = ring(
+        L.grid.x,
+        L.grid.y,
+        radius,
+        tariffParts.map((p, i) => {
+          const part = { color: p.color, start: at / C, share: lengths[i] / C };
+          at += lengths[i];
+          return part;
+        }),
+        false,
+      );
+    }
     let start = 0;
     const homeParts = vm.home.mix.map((m) => {
       const p = { color: MIX_COLOR[m.kind], start, share: m.share };
@@ -211,9 +243,10 @@ export class EnergieEauCard extends LitElement {
       ${flow(L.paths.water, 'var(--eec-water)', vm.water.flow, false, WATER_FLOW_MAX)}
       ${vm.devices.map((d, i) => flow(L.paths.devices[i], 'var(--eec-device)', d.power, d.other))}
       ${low !== null && low > 0
-        ? ring(L.grid.x, L.grid.y, [{ color: 'var(--eec-low-carbon)', start: 0, share: low }], true)
+        ? ring(L.grid.x, L.grid.y, RR, [{ color: 'var(--eec-low-carbon)', start: 0, share: low }], true)
         : nothing}
-      ${homeParts.length ? ring(L.home.x, L.home.y, homeParts, false) : nothing}
+      ${tariffRing}
+      ${homeParts.length ? ring(L.home.x, L.home.y, RR, homeParts, false) : nothing}
     </svg>`;
   }
 
@@ -226,12 +259,14 @@ export class EnergieEauCard extends LitElement {
       small: string,
       label: string,
       entity?: string,
+      rings = 0,
+      tooltip = label,
     ) => html`
-      <div class="label" style="left:${p.x}px;top:${p.y - L.R - 34}px">${label}</div>
+      <div class="label" style="left:${p.x}px;top:${p.y - L.R - 34 - Math.max(0, rings - 1) * RING_STEP}px">${label}</div>
       <button
         class="node"
         style="left:${p.x}px;top:${p.y}px;width:${L.R * 2}px;height:${L.R * 2}px;--c:${color}"
-        title=${label}
+        title=${tooltip}
         @click=${() => this._moreInfo(entity)}
       >
         <ha-icon .icon=${icon}></ha-icon><b>${big}</b><small>${small}</small>
@@ -244,7 +279,7 @@ export class EnergieEauCard extends LitElement {
         ? nothing
         : html`<div
             class="low-carbon"
-            style="left:${L.grid.x}px;top:${L.grid.y + L.R + 12}px"
+            style="left:${L.grid.x}px;top:${L.grid.y + L.R + 12 + Math.max(0, gridRings(vm) - 1) * RING_STEP}px"
             title=${g.lowCarbonEstimatedHours ? t.estimated_hours.replace('{n}', String(g.lowCarbonEstimatedHours)) : ''}
           >
             ${t.of_which}
@@ -283,7 +318,19 @@ export class EnergieEauCard extends LitElement {
       ${vm.solar
         ? node(L.solar, 'var(--eec-solar)', ICONS.solar, formatPower(lang, vm.solar.power), formatEnergy(lang, vm.solar.energy), t.solar, vm.solar.entity)
         : nothing}
-      ${node(L.grid, 'var(--eec-grid)', ICONS.grid, formatPower(lang, g.power), formatEnergy(lang, g.energy), t.grid, g.entity)}
+      ${node(
+        L.grid,
+        'var(--eec-grid)',
+        ICONS.grid,
+        formatPower(lang, g.power),
+        formatEnergy(lang, g.energy),
+        t.grid,
+        g.entity,
+        gridRings(vm),
+        g.tariffs?.length
+          ? [t.grid, ...g.tariffs.map((x) => `${x.name} : ${formatEnergy(lang, x.energy)} (${formatPercent(lang, x.share)})`)].join('\n')
+          : t.grid,
+      )}
       ${lowLine}
       ${node(L.water, 'var(--eec-water)', ICONS.water, formatFlow(lang, vm.water.flow), formatVolume(lang, vm.water.volume, vm.water.unit), t.water, vm.water.entity)}
       ${node(L.home, 'var(--eec-home)', ICONS.home, formatPower(lang, vm.home.power), formatEnergy(lang, vm.home.energy), t.home, g.entity)}
