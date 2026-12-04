@@ -107,3 +107,56 @@ for (const s of Object.values(scenarios)) {
   const stats = fakeStats(s.hass.states);
   s.hass.callWS = async () => stats;
 }
+
+// « Semaine passée »: an Energy date selector set on the last 7 full days
+// (the card follows it: no instantaneous value, Tempo colours change by day).
+const DAY = 24 * HOUR;
+const today0 = new Date().setHours(0, 0, 0, 0);
+const weekStart = today0 - 7 * DAY;
+const weekEnd = today0 - 1;
+const COLOURS = ['bleu', 'bleu', 'blanc', 'bleu', 'rouge', 'blanc', 'bleu'];
+function weekStats(start, end) {
+  const hours = Math.round((end + 1 - start) / HOUR);
+  const counter = (perHour) => {
+    const rows = [{ start: start - HOUR, end: start, change: 0, state: 1000 }];
+    let s = 1000;
+    for (let i = 0; i < hours; i++) {
+      const c = perHour(i % 24, Math.floor(i / 24));
+      s += c;
+      rows.push({ start: start + i * HOUR, end: start + (i + 1) * HOUR, change: c, state: s });
+    }
+    return rows;
+  };
+  const offpeak = (h) => h < 6 || h >= 22;
+  const index = (colour, hc) =>
+    counter((h, d) => (COLOURS[d % 7] === colour && offpeak(h) === hc ? (hc ? 1.1 : 0.7) : 0));
+  return {
+    'sensor.index_hc_bleu': index('bleu', true),
+    'sensor.index_hp_bleu': index('bleu', false),
+    'sensor.index_hc_blanc': index('blanc', true),
+    'sensor.index_hp_blanc': index('blanc', false),
+    'sensor.index_hc_rouge': index('rouge', true),
+    'sensor.index_hp_rouge': index('rouge', false),
+    'sensor.solar_energy': counter((h) => (h >= 10 && h < 16 ? 0.5 : 0)),
+    'sensor.grid_fossil_fuel_percentage': Array.from({ length: hours }, (_, i) => ({
+      start: start + i * HOUR, end: start + (i + 1) * HOUR, mean: 8 + ((i * 7) % 15),
+    })),
+    'sensor.water_volume': counter((h) => (h === 7 ? 60 : h > 7 && h < 22 ? 6 : 0)),
+    'sensor.ev_charger_energy': counter((h, d) => (d % 3 === 0 && h < 4 ? 2.5 : 0)),
+    'sensor.water_heater_energy': counter((h) => (h >= 2 && h < 4 ? 1.1 : 0)),
+    'sensor.heat_pump_energy': counter(() => 0.35),
+    'sensor.fridge_energy': counter(() => 0.05),
+    'sensor.office_energy': counter((h) => (h >= 8 && h < 19 ? 0.09 : 0.01)),
+    'sensor.lights_energy': counter((h) => (h >= 18 || h < 1 ? 0.2 : 0.02)),
+  };
+}
+const weekHass = { language: 'fr', states: withIds(sunny), panelUrl: 'dev' };
+weekHass.connection = {
+  _energy_dev: {
+    start: new Date(weekStart),
+    end: new Date(weekEnd),
+    subscribe: () => () => undefined,
+  },
+};
+weekHass.callWS = async (msg) => weekStats(Date.parse(msg.start_time) + HOUR, Date.parse(msg.end_time ?? new Date(weekEnd).toISOString()));
+scenarios.week = { hass: weekHass };

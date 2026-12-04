@@ -59,17 +59,29 @@ export interface ViewModel {
   water: { flow: number | null; volume: number | null; unit: 'L' | 'm3'; entity: string };
   home: { power: number | null; energy: number | null; mix: MixPart[]; mixBasis: 'energy' | 'power' };
   devices: DeviceView[];
+  /** The period contains the present (instantaneous values shown). */
+  live: boolean;
 }
 
 const TOP_DEVICES = 3;
 
-export function buildModel(hass: HomeAssistant, config: NormalizedConfig, period?: PeriodValues): ViewModel {
+/**
+ * `live` = the period contains the present. Otherwise no instantaneous value is
+ * shown (power, flow, current fossil share) and devices are ranked by energy.
+ */
+export function buildModel(
+  hass: HomeAssistant,
+  config: NormalizedConfig,
+  period?: PeriodValues,
+  live = true,
+): ViewModel {
   const s = (id?: string) => stateOf(hass, id);
+  const watts = (id?: string) => (id && live ? toWatts(s(id)) : null);
 
-  const fossil = numericState(s(config.low_carbon.fossil_percentage));
+  const fossil = live ? numericState(s(config.low_carbon.fossil_percentage)) : null;
   const lowFactor = fossil === null ? null : clamp01(1 - fossil / 100);
 
-  const gridPower = toWatts(s(config.grid.power));
+  const gridPower = watts(config.grid.power);
   const gridEnergy = period?.gridEnergy ?? null;
   const lowCarbonEnergy = period?.lowCarbonEnergy ?? null;
   const lowCarbonPower = gridPower !== null && lowFactor !== null ? gridPower * lowFactor : null;
@@ -78,7 +90,7 @@ export function buildModel(hass: HomeAssistant, config: NormalizedConfig, period
 
   const solar = config.solar
     ? {
-        power: config.solar.power ? toWatts(s(config.solar.power)) : null,
+        power: watts(config.solar.power),
         energy: period?.solarEnergy ?? null,
         entity: config.solar.power ?? config.solar.energy,
       }
@@ -96,7 +108,7 @@ export function buildModel(hass: HomeAssistant, config: NormalizedConfig, period
 
   const unit = config.water.unit ?? (isCubic(s(config.water.volume)?.attributes.unit_of_measurement) ? 'm3' : 'L');
   const water = {
-    flow: toLitresPerMin(s(config.water.flow)),
+    flow: live ? toLitresPerMin(s(config.water.flow)) : null,
     volume: period?.waterVolume ?? null,
     unit: unit as 'L' | 'm3',
     entity: config.water.flow,
@@ -109,11 +121,11 @@ export function buildModel(hass: HomeAssistant, config: NormalizedConfig, period
       name: d.name?.trim() || String(st?.attributes.friendly_name ?? entity ?? '?'),
       icon: d.icon ?? (st?.attributes.icon as string | undefined),
       entity,
-      power: d.power ? toWatts(s(d.power)) : null,
+      power: watts(d.power),
       energy: period?.deviceEnergy[i] ?? null,
     };
   });
-  const devices = topDevices(all, config.devices_sort, homePower, homeEnergy);
+  const devices = topDevices(all, live ? config.devices_sort : 'energy', homePower, homeEnergy);
 
   return {
     solar,
@@ -130,6 +142,7 @@ export function buildModel(hass: HomeAssistant, config: NormalizedConfig, period
     water,
     home: { power: homePower, energy: homeEnergy, mix, mixBasis: byEnergy ? 'energy' : 'power' },
     devices,
+    live,
   };
 }
 

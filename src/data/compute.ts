@@ -125,14 +125,19 @@ export function statisticIds(c: NormalizedConfig): string[] {
   return [...new Set(ids.filter((x): x is string => !!x))];
 }
 
-/** Turns the statistics and the current states into the period values the card shows. */
+/**
+ * Turns the statistics and the current states into the period values the card shows.
+ * `live` = the period contains the present: the hour in progress is added from the
+ * current states. A past period uses the statistics alone.
+ */
 export function computePeriod(
   hass: HomeAssistant,
   config: NormalizedConfig,
   stats: StatsResult,
   periodStart: number,
+  live = true,
 ): PeriodValues {
-  const kwh = (id?: string) => (id ? toKWh(stateOf(hass, id)) : null);
+  const kwh = (id?: string) => (id && live ? toKWh(stateOf(hass, id)) : null);
   const counter = (id: string | undefined, current: number | null) =>
     id ? counterSeries(stats[id], periodStart, current) : null;
 
@@ -141,10 +146,10 @@ export function computePeriod(
   const low = lowCarbonEnergy(
     grid,
     stats[config.low_carbon.fossil_percentage],
-    numericState(stateOf(hass, config.low_carbon.fossil_percentage)),
+    live ? numericState(stateOf(hass, config.low_carbon.fossil_percentage)) : null,
   );
   const solar = counter(config.solar?.energy, kwh(config.solar?.energy));
-  const water = counter(config.water.volume, toLitres(stateOf(hass, config.water.volume)));
+  const water = counter(config.water.volume, live ? toLitres(stateOf(hass, config.water.volume)) : null);
 
   return {
     gridEnergy: grid.total,

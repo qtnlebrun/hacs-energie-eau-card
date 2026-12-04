@@ -26,6 +26,7 @@ const browser = await chromium.launch();
 const shots = [
   ['real', 720, false], ['sunny', 720, false], ['nosolar', 720, false],
   ['sunny', 720, true], ['real', 380, false], ['sunny', 540, true],
+  ['week', 720, false], ['week', 720, true], ['week', 380, false],
 ];
 for (const [s, w, dark] of shots) {
   const page = await browser.newPage({ viewport: { width: w + 48, height: 440 }, deviceScaleFactor: 2 });

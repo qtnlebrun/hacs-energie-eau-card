@@ -73,3 +73,25 @@ describe('topDevices', () => {
     expect(out[1].energy).toBeNull();
   });
 });
+
+describe('buildModel out of the present', () => {
+  it('shows no instantaneous value and ranks devices by energy', () => {
+    const config = normalizeConfig({ ...baseConfig, devices_sort: 'power' });
+    const period = {
+      gridEnergy: 10,
+      lowCarbonEnergy: 8,
+      solarEnergy: 2,
+      waterVolume: 300,
+      deviceEnergy: [5, 1, 3, 0.5, null],
+    };
+    const vm = buildModel(sampleHass(), config, period, false);
+    expect(vm.live).toBe(false);
+    expect(vm.grid.power).toBeNull();
+    expect(vm.solar?.power).toBeNull();
+    expect(vm.water.flow).toBeNull();
+    expect(vm.grid.lowCarbonPower).toBeNull();
+    expect(vm.devices.slice(0, 3).map((d) => d.name)).toEqual(['A', 'C', 'B']);
+    expect(vm.devices.every((d) => d.power === null)).toBe(true);
+    expect(vm.home.mixBasis).toBe('energy');
+  });
+});
