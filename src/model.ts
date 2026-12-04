@@ -10,6 +10,7 @@ import { numericState, stateOf, sumOrNull, toLitresPerMin, toWatts } from './uni
 export interface PeriodValues {
   gridEnergy: number | null; // kWh
   lowCarbonEnergy: number | null; // kWh
+  lowCarbonEstimatedHours?: number; // hours counted with the last known fossil share
   solarEnergy: number | null; // kWh
   waterVolume: number | null; // L
   deviceEnergy: (number | null)[]; // kWh, same order as config.devices
@@ -42,6 +43,7 @@ export interface ViewModel {
     lowCarbonShare: number | null;
     lowCarbonPower: number | null;
     lowCarbonEnergy: number | null;
+    lowCarbonEstimatedHours: number;
   };
   water: { flow: number | null; volume: number | null; unit: 'L' | 'm3'; entity: string };
   home: { power: number | null; energy: number | null; mix: MixPart[]; mixBasis: 'energy' | 'power' };
@@ -104,7 +106,15 @@ export function buildModel(hass: HomeAssistant, config: NormalizedConfig, period
 
   return {
     solar,
-    grid: { power: gridPower, energy: gridEnergy, entity: config.grid.power, lowCarbonShare, lowCarbonPower, lowCarbonEnergy },
+    grid: {
+      power: gridPower,
+      energy: gridEnergy,
+      entity: config.grid.power,
+      lowCarbonShare,
+      lowCarbonPower,
+      lowCarbonEnergy,
+      lowCarbonEstimatedHours: period?.lowCarbonEstimatedHours ?? 0,
+    },
     water,
     home: { power: homePower, energy: homeEnergy, mix, mixBasis: byEnergy ? 'energy' : 'power' },
     devices,

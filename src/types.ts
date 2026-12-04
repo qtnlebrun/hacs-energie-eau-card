@@ -17,7 +17,8 @@ export interface HassEntity {
 export interface HomeAssistant {
   states: Record<string, HassEntity | undefined>;
   language?: string;
-  locale?: { language?: string };
+  locale?: { language?: string; time_zone?: 'local' | 'server' | string };
+  config?: { time_zone?: string };
   themes?: { darkMode?: boolean };
   callWS?<T>(msg: Record<string, unknown>): Promise<T>;
 }

@@ -9,7 +9,13 @@ Carte Lovelace pour Home Assistant qui montre, dans le style de la carte officie
 
 Elle occupe 12 colonnes × 6 lignes d'une vue Sections.
 
-> 🚧 En développement. Fait aujourd'hui : squelette et rendu des valeurs instantanées. À venir : statistiques de la période (kWh, litres, bas carbone heure par heure), points animés, éditeur visuel, suivi du sélecteur de dates du tableau Énergie.
+> 🚧 En développement. Fait : rendu des valeurs instantanées et cumuls depuis minuit (kWh, litres, part bas carbone calculée heure par heure). À venir : points animés, éditeur visuel, suivi du sélecteur de dates du tableau Énergie.
+
+## Calculs
+
+- Les cumuls viennent des statistiques longue durée (`recorder/statistics_during_period`, période horaire), depuis minuit dans le fuseau de Home Assistant, rafraîchies toutes les 5 minutes et à chaque nouvelle heure. L'heure en cours, pas encore compilée, est ajoutée à partir de l'état actuel des compteurs.
+- Énergie bas carbone = Σ des heures de l'énergie réseau de l'heure × (1 − part fossile moyenne de l'heure / 100). Une heure sans part fossile est comptée avec la dernière valeur connue ; la carte le signale par un astérisque et une infobulle.
+- Les entités d'énergie et de volume doivent donc avoir des statistiques (`state_class: total` ou `total_increasing`), comme pour le tableau Énergie.
 
 ## Installation
 
