@@ -9,7 +9,7 @@ Carte Lovelace pour Home Assistant qui montre, dans le style de la carte officie
 
 Elle occupe 12 colonnes × 6 lignes d'une vue Sections (taille recommandée). Elle se redimensionne : de 9 à 12 colonnes en largeur, et de 6 à 12 lignes en hauteur, chaque ligne en plus affichant un appareil de plus avant « Autres ». Les colonnes de gauche et du milieu gardent leur place en haut de la carte.
 
-> 🧪 **Version bêta** (v0.1.0-beta.1). Retours bienvenus dans les [issues](https://github.com/qtnlebrun/hacs-energie-eau-card/issues), en particulier : écart entre les cumuls de la carte et ceux du tableau Énergie, et suivi du sélecteur de dates.
+Retours et suggestions bienvenus dans les [issues](https://github.com/qtnlebrun/hacs-energie-eau-card/issues).
 
 ![Aujourd'hui, avec solaire et voiture en charge](https://raw.githubusercontent.com/qtnlebrun/hacs-energie-eau-card/main/docs/apercu-jour.png)
 
@@ -31,7 +31,7 @@ Les points animés vont d'autant plus vite que la puissance (ou le débit d'eau)
 ### HACS (dépôt personnalisé)
 
 1. HACS → menu ⋮ → **Dépôts personnalisés** → URL de ce dépôt, catégorie **Dashboard**.
-2. Installez **Carte Énergie & Eau**, puis rechargez le navigateur. Les versions de test suivantes (`-beta.2`…) sortent en pré-version : cochez « Afficher les versions bêta » dans HACS pour les recevoir.
+2. Installez **Carte Énergie & Eau**, puis rechargez le navigateur. Les versions de test (`-beta.1`…) sortent en pré-version : cochez « Afficher les versions bêta » dans HACS pour les recevoir.
 
 ### Manuelle
 

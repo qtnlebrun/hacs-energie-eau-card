@@ -1,11 +1,13 @@
 name: Validate (HACS)
 
-# HACS looks for energie-eau-card.js in the release assets (dist/ is not committed),
-# so this check can only pass once a v* release exists. It runs on each release and
-# on demand; it moves to every pull request once v0.1.0-beta.1 has passed it.
+# HACS looks for energie-eau-card.js in the assets of the latest release (dist/ is
+# not committed). Runs on each release, pull request, push to main and on demand.
 on:
   release:
     types: [published]
+  pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 jobs:
