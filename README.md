@@ -87,7 +87,7 @@ devices:
 | `water.flow`, `water.volume` | oui | Débit et compteur de volume d'eau |
 | `water.unit` | non | `L` ou `m3` (défaut : unité de l'entité) |
 | `devices` | oui | Liste d'appareils : `name`, `icon`, `power`, `energy`, `color` (optionnel) |
-| `devices_sort` | non | `energy` (défaut) ou `power` |
+| `devices_sort` | non | `energy` (défaut) ou `power`. Décide aussi de la valeur en gros dans tous les cercles : l'énergie de la période (puissance dessous) avec `energy`, la puissance instantanée (énergie dessous) avec `power`. Hors présent, l'énergie seule |
 | `period` | non | `auto` (défaut : suit le sélecteur de dates Énergie de la vue, sinon aujourd'hui) ou `today` (toujours aujourd'hui) |
 | `collection_key` | non | Pour suivre un sélecteur de dates précis : la même valeur que son `collection_key` (commence par `energy_`) |
 | `animation` | non | `false` pour couper les points animés |

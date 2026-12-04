@@ -26,7 +26,7 @@ import { deviceColors } from './colors';
 import type { HomeAssistant, LovelaceGridOptions } from './types';
 
 export const CARD_TYPE = 'energie-eau-card';
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const REFRESH_MS = 5 * 60_000;
 
 const ICONS = {
@@ -396,9 +396,13 @@ export class EnergieEauCard extends LitElement {
       </button>
     `;
 
+    // The value shown large follows the devices' order: power when they are ranked
+    // by power (live period only), else the period's energy, power below it.
     // Out of the present the circles show the period's energy alone.
+    const order = (instant: string, total: string): [string, string] =>
+      !vm.live ? [total, ''] : vm.powerFirst ? [instant, total] : [total, instant];
     const pe = (power: number | null, energy: number | null): [string, string] =>
-      vm.live ? [formatPower(lang, power), formatEnergy(lang, energy)] : [formatEnergy(lang, energy), ''];
+      order(formatPower(lang, power), formatEnergy(lang, energy));
     const g = vm.grid;
     const lowLine =
       g.lowCarbonShare === null
@@ -424,7 +428,7 @@ export class EnergieEauCard extends LitElement {
     const devices = vm.devices.map((d, i) => {
       const p = L.devices[i];
       const name = d.other ? t.others : d.name;
-      const detail = vm.live ? `${formatPower(lang, d.power)} · ${formatEnergy(lang, d.energy)}` : formatEnergy(lang, d.energy);
+      const detail = order(formatPower(lang, d.power), formatEnergy(lang, d.energy)).filter(Boolean).join(' · ');
       return html`
         <button
           class="node small ${d.other ? 'dashed' : ''}"
@@ -461,9 +465,7 @@ export class EnergieEauCard extends LitElement {
         L.water,
         'var(--eec-water)',
         ICONS.water,
-        ...((vm.live
-          ? [formatFlow(lang, vm.water.flow), formatVolume(lang, vm.water.volume, vm.water.unit)]
-          : [formatVolume(lang, vm.water.volume, vm.water.unit), '']) as [string, string]),
+        ...order(formatFlow(lang, vm.water.flow), formatVolume(lang, vm.water.volume, vm.water.unit)),
         t.water,
         vm.water.entity,
       )}
