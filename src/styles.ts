@@ -13,6 +13,8 @@ export const styles = css`
     --eec-bg: var(--ha-card-background, var(--card-background-color, #fff));
     display: block;
     height: 100%;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
   }
   ha-card {
     display: block;
@@ -79,11 +81,13 @@ export const styles = css`
     align-items: center;
     justify-content: center;
     text-align: center;
-    line-height: 1.15;
     cursor: pointer;
     color: var(--primary-text-color);
     padding: 0;
+    /* font first: it resets line-height, and the dashboard's own (1.5 or more) does not fit a 60 px circle. */
     font: inherit;
+    font-size: 14px;
+    line-height: 1.15;
   }
   .node:focus-visible {
     outline: 2px solid var(--primary-color, #03a9f4);
@@ -94,6 +98,8 @@ export const styles = css`
   }
   .node ha-icon {
     --mdc-icon-size: 20px;
+    display: flex;
+    line-height: 0;
     color: var(--c);
     margin-bottom: 2px;
   }
@@ -103,10 +109,12 @@ export const styles = css`
   .node b {
     font-weight: 500;
     font-size: 14px;
+    line-height: 1.15;
     white-space: nowrap;
   }
   .node small {
     font-size: 12px;
+    line-height: 1.15;
     color: var(--eec-quiet);
     white-space: nowrap;
   }
@@ -158,6 +166,7 @@ export const styles = css`
   }
   .narrow .node ha-icon {
     --mdc-icon-size: 16px;
+    margin-bottom: 1px;
   }
   .narrow .node b {
     font-size: 12px;
