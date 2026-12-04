@@ -1,9 +1,11 @@
 name: Validate (HACS)
 
+# HACS looks for energie-eau-card.js in the release assets (dist/ is not committed),
+# so this check can only pass once a v* release exists. It runs on each release and
+# on demand; step 7 of the plan (first release) moves it back to every pull request.
 on:
-  push:
-    branches: [main]
-  pull_request:
+  release:
+    types: [published]
   workflow_dispatch:
 
 jobs:
@@ -13,5 +15,5 @@ jobs:
       - uses: hacs/action@main
         with:
           category: plugin
-          # Removed once the repository is public with a description, topics and a release.
+          # Removed in step 7, once the repository has a description and topics.
           ignore: brands description topics
