@@ -2,6 +2,7 @@ import { LitElement, html, nothing, svg, type PropertyValues, type TemplateResul
 import { state } from 'lit/decorators.js';
 import { normalizeConfig, watchedEntities, type EnergieEauCardConfig, type NormalizedConfig } from './config';
 import { formatEnergy, formatFlow, formatPercent, formatPower, formatVolume } from './format';
+import { dotDuration, WATER_FLOW_MAX } from './animation';
 import { arc, CARD_HEIGHT, computeLayout, type Layout } from './layout';
 import { locale, strings } from './localize';
 import { computePeriod, statisticIds, type StatsResult } from './data/compute';
@@ -167,10 +168,24 @@ export class EnergieEauCard extends LitElement {
   }
 
   private _renderFlows(vm: ViewModel, L: Layout): TemplateResult {
-    const flow = (d: string, color: string, value: number | null, dashed = false) => {
+    const animate = this._config?.animation !== false;
+    const maxPower = Math.max(
+      1,
+      vm.grid.power ?? 0,
+      vm.solar?.power ?? 0,
+      ...vm.devices.map((d) => d.power ?? 0),
+    );
+    const flow = (d: string, color: string, value: number | null, dashed = false, max = maxPower) => {
       const active = value !== null && value > 0;
+      const dur = animate ? dotDuration(value, max) : 0;
       return svg`<path class="flow ${active ? 'active' : 'idle'} ${dashed ? 'dashed' : ''}" d=${d}
-        style=${active ? `stroke:${color}` : ''}></path>`;
+        style=${active ? `stroke:${color}` : ''}></path>${
+        dur
+          ? svg`<circle class="dot" r="3.5" fill=${color}>
+              <animateMotion dur="${dur}s" repeatCount="indefinite" calcMode="linear" path=${d}></animateMotion>
+            </circle>`
+          : nothing
+      }`;
     };
     const RR = L.R + 6;
     const ring = (cx: number, cy: number, parts: { color: string; start: number; share: number }[], track: boolean) => svg`
@@ -193,7 +208,7 @@ export class EnergieEauCard extends LitElement {
     return html`<svg class="flows" viewBox="0 0 ${L.width} ${L.height}" aria-hidden="true">
       ${vm.solar ? flow(L.paths.solar, 'var(--eec-solar)', vm.solar.power) : nothing}
       ${flow(L.paths.grid, 'var(--eec-grid)', vm.grid.power)}
-      ${flow(L.paths.water, 'var(--eec-water)', vm.water.flow)}
+      ${flow(L.paths.water, 'var(--eec-water)', vm.water.flow, false, WATER_FLOW_MAX)}
       ${vm.devices.map((d, i) => flow(L.paths.devices[i], 'var(--eec-device)', d.power, d.other))}
       ${low !== null && low > 0
         ? ring(L.grid.x, L.grid.y, [{ color: 'var(--eec-low-carbon)', start: 0, share: low }], true)

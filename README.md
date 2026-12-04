@@ -9,7 +9,7 @@ Carte Lovelace pour Home Assistant qui montre, dans le style de la carte officie
 
 Elle occupe 12 colonnes × 6 lignes d'une vue Sections.
 
-> 🚧 En développement. Fait : rendu des valeurs instantanées et cumuls depuis minuit (kWh, litres, part bas carbone calculée heure par heure). À venir : points animés, éditeur visuel, suivi du sélecteur de dates du tableau Énergie.
+> 🚧 En développement. Fait : rendu des valeurs instantanées et cumuls depuis minuit (kWh, litres, part bas carbone calculée heure par heure). Points animés : un point par flux, d'autant plus rapide que la puissance (ou le débit d'eau) est forte ; désactivables avec `animation: false` et masqués si le système demande de réduire les animations. À venir : éditeur visuel, suivi du sélecteur de dates du tableau Énergie.
 
 ## Calculs
 

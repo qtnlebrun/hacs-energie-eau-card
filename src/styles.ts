@@ -46,6 +46,11 @@ export const styles = css`
   .flow.dashed {
     stroke-dasharray: 4 4;
   }
+  @media (prefers-reduced-motion: reduce) {
+    .dot {
+      display: none;
+    }
+  }
   .header {
     position: absolute;
     top: 12px;
