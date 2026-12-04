@@ -1,0 +1,16 @@
+export const fr = {
+  name: 'Carte Énergie & Eau',
+  description: "Flux d'énergie (réseau, solaire, part bas carbone), eau et principaux appareils.",
+  today: "Aujourd'hui",
+  solar: 'Solaire',
+  grid: 'Réseau',
+  water: 'Eau',
+  home: 'Maison',
+  others: 'Autres',
+  low_carbon: 'bas carbone',
+  of_which: 'dont',
+  mix_solar: 'Solaire',
+  mix_low_carbon: 'Réseau bas carbone',
+  mix_fossil: 'Réseau fossile',
+  others_hint: 'Consommation de la maison moins les 3 appareils affichés (autres appareils et conso non mesurée)',
+};

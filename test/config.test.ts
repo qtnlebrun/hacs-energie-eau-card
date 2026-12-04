@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import { ConfigError, normalizeConfig, watchedEntities } from '../src/config';
+import { baseConfig } from './fixtures';
+
+const without = (key: string) => {
+  const c: Record<string, unknown> = structuredClone(baseConfig);
+  delete c[key];
+  return c;
+};
+
+describe('normalizeConfig', () => {
+  it('applies defaults', () => {
+    const c = normalizeConfig(baseConfig);
+    expect(c.period).toBe('today');
+    expect(c.devices_sort).toBe('energy');
+    expect(c.animation).toBe(true);
+    expect(c.grid.energyList).toHaveLength(2);
+  });
+
+  it('accepts a single grid energy entity', () => {
+    const c = normalizeConfig({ ...baseConfig, grid: { power: 'sensor.p', energy: 'sensor.e' } });
+    expect(c.grid.energyList).toEqual(['sensor.e']);
+  });
+
+  it.each(['grid', 'low_carbon', 'water', 'devices'])('rejects a config without %s', (key) => {
+    expect(() => normalizeConfig(without(key))).toThrow(ConfigError);
+  });
+
+  it('makes solar optional', () => {
+    expect(normalizeConfig(without('solar')).solar).toBeUndefined();
+  });
+
+  it('rejects a device with no entity', () => {
+    expect(() => normalizeConfig({ ...baseConfig, devices: [{ name: 'X' }] })).toThrow(/devices\[0\]/);
+  });
+
+  it('rejects bad option values', () => {
+    expect(() => normalizeConfig({ ...baseConfig, devices_sort: 'name' })).toThrow(ConfigError);
+    expect(() => normalizeConfig({ ...baseConfig, period: 'week' })).toThrow(ConfigError);
+    expect(() => normalizeConfig({ ...baseConfig, water: { ...baseConfig.water, unit: 'gal' } })).toThrow(ConfigError);
+  });
+
+  it('lists every watched entity once', () => {
+    const ids = watchedEntities(normalizeConfig(baseConfig));
+    expect(ids).toContain('sensor.e_energy');
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});

@@ -1,0 +1,83 @@
+# Carte Énergie & Eau
+
+Carte Lovelace pour Home Assistant qui montre, dans le style de la carte officielle **Energy distribution** :
+
+- le **solaire** et le **réseau**, avec la part **bas carbone** du réseau (anneau vert, d'après un capteur de part fossile comme Electricity Maps) ;
+- la **maison**, avec un anneau en trois couleurs : solaire, réseau bas carbone, réseau fossile ;
+- l'**eau** : débit instantané et volume de la période ;
+- les **3 plus gros consommateurs** parmi autant d'appareils que vous voulez, puis un cercle **« Autres »** = maison − ces 3 appareils.
+
+Elle occupe 12 colonnes × 6 lignes d'une vue Sections.
+
+> 🚧 En développement. Fait aujourd'hui : squelette et rendu des valeurs instantanées. À venir : statistiques de la période (kWh, litres, bas carbone heure par heure), points animés, éditeur visuel, suivi du sélecteur de dates du tableau Énergie.
+
+## Installation
+
+### HACS (dépôt personnalisé)
+
+1. HACS → menu ⋮ → **Dépôts personnalisés** → URL de ce dépôt, catégorie **Dashboard**.
+2. Installez **Carte Énergie & Eau**, puis rechargez le navigateur.
+
+### Manuelle
+
+Copiez `energie-eau-card.js` (depuis la dernière release) dans `config/www/`, puis ajoutez la ressource `/local/energie-eau-card.js` (type module) dans **Paramètres → Tableaux de bord → Ressources**.
+
+## Configuration
+
+```yaml
+type: custom:energie-eau-card
+title: Énergie           # optionnel
+grid:
+  power: sensor.grid_power
+  energy:                # une entité ou une liste (index sommés)
+    - sensor.grid_energy_offpeak
+    - sensor.grid_energy_peak
+solar:                   # optionnel
+  power: sensor.solar_power
+  energy: sensor.solar_energy
+low_carbon:
+  fossil_percentage: sensor.grid_fossil_fuel_percentage
+water:
+  flow: sensor.water_flow
+  volume: sensor.water_volume
+devices:
+  - name: Chauffe-eau
+    icon: mdi:water-boiler
+    power: sensor.water_heater_power
+    energy: sensor.water_heater_energy
+  - name: Pompe à chaleur
+    icon: mdi:heat-pump
+    power: sensor.heat_pump_power
+    energy: sensor.heat_pump_energy
+```
+
+| Clé | Requis | Rôle |
+| --- | --- | --- |
+| `grid.power` | oui | Puissance tirée du réseau |
+| `grid.energy` | oui | Index d'énergie du réseau (une entité ou une liste, sommés) |
+| `solar.power`, `solar.energy` | non | Production solaire ; sans ce bloc, le cercle Solaire est masqué |
+| `low_carbon.fossil_percentage` | oui | Part fossile du réseau en % |
+| `low_carbon.co2_intensity` | non | Intensité carbone (gCO2eq/kWh) |
+| `water.flow`, `water.volume` | oui | Débit et compteur de volume d'eau |
+| `water.unit` | non | `L` ou `m3` (défaut : unité de l'entité) |
+| `devices` | oui | Liste d'appareils : `name`, `icon`, `power`, `energy` |
+| `devices_sort` | non | `energy` (défaut) ou `power` |
+| `period` | non | `today` (défaut) ou `energy_date_selection` |
+| `animation` | non | `false` pour couper les points animés |
+| `title` | non | Titre affiché en haut à gauche |
+
+Cliquer sur un cercle ouvre la fenêtre d'informations de son entité.
+
+## Développement
+
+```bash
+npm ci
+npm run check        # typecheck + tests + build → dist/energie-eau-card.js
+npm run watch        # rebuild à chaque modification
+```
+
+`dev/index.html` affiche la carte hors de Home Assistant avec des entités fictives (servez la racine du dépôt avec n'importe quel serveur statique). `node dev/screenshot.mjs` en fait des captures (Playwright requis, via `NODE_PATH`).
+
+## Licence
+
+MIT

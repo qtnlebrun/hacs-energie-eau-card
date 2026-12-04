@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>energie-eau-card — dev</title>
+  <style>
+    :root { --primary-text-color:#141414; --secondary-text-color:#6b6f76; --divider-color:#e0e0e0; --ha-card-background:#fff; }
+    :root.dark { --primary-text-color:#e8e8ea; --secondary-text-color:#9a9ea6; --divider-color:#3a3c41; --ha-card-background:#1c1c1e; }
+    body { margin:0; padding:24px; background:#f2f3f5; font-family:Roboto,system-ui,sans-serif; }
+    :root.dark body { background:#111214; }
+    #wrap { max-width:var(--w, 720px); height:376px; }
+    .bar { margin:0 0 12px; display:flex; gap:8px; }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <button data-scenario="real">Nuit</button>
+    <button data-scenario="sunny">Soleil + voiture</button>
+    <button data-scenario="nosolar">Sans solaire</button>
+    <button id="theme">Clair / sombre</button>
+  </div>
+  <div id="wrap"><energie-eau-card id="card"></energie-eau-card></div>
+  <script type="module">
+    import './ha-shim.js';
+    import '../dist/energie-eau-card.js';
+    import { config, scenarios } from './mock.js';
+
+    const card = document.getElementById('card');
+    const params = new URLSearchParams(location.search);
+    const set = (name) => {
+      const s = scenarios[name] ?? scenarios.real;
+      card.setConfig(s.config ?? config);
+      card.hass = s.hass;
+    };
+    document.querySelectorAll('[data-scenario]').forEach((b) => (b.onclick = () => set(b.dataset.scenario)));
+    document.getElementById('theme').onclick = () => document.documentElement.classList.toggle('dark');
+    if (params.get('dark')) document.documentElement.classList.add('dark');
+    if (params.get('w')) document.documentElement.style.setProperty('--w', params.get('w') + 'px');
+    set(params.get('s') ?? 'real');
+  </script>
+</body>
+</html>

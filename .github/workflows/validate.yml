@@ -1,0 +1,17 @@
+name: Validate (HACS)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  hacs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: hacs/action@main
+        with:
+          category: plugin
+          # Removed once the repository is public with a description, topics and a release.
+          ignore: brands description topics
