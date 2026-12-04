@@ -102,3 +102,20 @@ describe('tariff ring in the model', () => {
     expect(c.grid.indexes[0]).toEqual({ entity: 'sensor.a', name: 'Nuit', color: '#000' });
   });
 });
+
+describe('card height', () => {
+  it('adds one device slot per extra row, the main columns staying in place', async () => {
+    const { deviceSlots } = await import('../src/layout');
+    expect(deviceSlots(376)).toBe(4);
+    expect(deviceSlots(374)).toBe(4);
+    expect(deviceSlots(440)).toBe(5);
+    expect(deviceSlots(376 + 6 * 64)).toBe(10);
+    expect(deviceSlots(2000)).toBe(10);
+    const a = computeLayout(720, 376);
+    const b = computeLayout(720, 568);
+    expect(b.devices).toHaveLength(7);
+    expect([b.solar, b.grid, b.water, b.home]).toEqual([a.solar, a.grid, a.water, a.home]);
+    expect(b.devices[0].y).toBe(a.devices[0].y);
+    expect(b.devices[6].y).toBe(568 - 56);
+  });
+});

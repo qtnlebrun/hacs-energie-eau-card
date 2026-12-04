@@ -19,9 +19,9 @@ describe('energie-eau-card', () => {
     expect(window.customCards?.some((c) => c.type === 'energie-eau-card')).toBe(true);
   });
 
-  it('takes 12 columns × 6 rows', async () => {
+  it('takes 12 columns × 6 rows by default, up to 12 rows', async () => {
     const el = await mount();
-    expect(el.getGridOptions()).toMatchObject({ rows: 6, min_rows: 6, max_rows: 6, columns: 12 });
+    expect(el.getGridOptions()).toMatchObject({ rows: 6, min_rows: 6, max_rows: 12, columns: 12 });
   });
 
   it('rejects an incomplete config', () => {

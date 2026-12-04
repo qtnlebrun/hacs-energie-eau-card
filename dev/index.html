@@ -10,7 +10,7 @@
     /* line-height and font-size as in Home Assistant, which the card inherits */
     body { margin:0; padding:24px; background:#f2f3f5; font-family:Roboto,system-ui,sans-serif; font-size:16px; line-height:1.6; }
     :root.dark body { background:#111214; }
-    #wrap { max-width:var(--w, 720px); height:376px; }
+    #wrap { max-width:var(--w, 720px); height:var(--h, 376px); }
     .bar { margin:0 0 12px; display:flex; gap:8px; }
   </style>
 </head>
@@ -39,6 +39,7 @@
     document.getElementById('theme').onclick = () => document.documentElement.classList.toggle('dark');
     if (params.get('dark')) document.documentElement.classList.add('dark');
     if (params.get('w')) document.documentElement.style.setProperty('--w', params.get('w') + 'px');
+    if (params.get('h')) document.documentElement.style.setProperty('--h', params.get('h') + 'px');
     set(params.get('s') ?? 'real');
   </script>
 </body>

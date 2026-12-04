@@ -3,7 +3,7 @@ import { state } from 'lit/decorators.js';
 import { normalizeConfig, watchedEntities, type EnergieEauCardConfig, type NormalizedConfig } from './config';
 import { formatEnergy, formatFlow, formatPercent, formatPower, formatVolume } from './format';
 import { dotDuration, WATER_FLOW_MAX } from './animation';
-import { arc, CARD_HEIGHT, computeLayout, RING_GAP, RING_STEP, ringLengths, type Layout } from './layout';
+import { arc, CARD_HEIGHT, computeLayout, deviceSlots, MAX_ROWS, MIN_ROWS, RING_GAP, RING_STEP, ringLengths, type Layout } from './layout';
 import { locale, strings } from './localize';
 import { computePeriod, statisticIds, type StatsResult } from './data/compute';
 import { fetchStatistics } from './data/statistics';
@@ -102,7 +102,8 @@ export class EnergieEauCard extends LitElement {
   }
 
   getGridOptions(): LovelaceGridOptions {
-    return { rows: 6, min_rows: 6, max_rows: 6, columns: 12, min_columns: 9 };
+    // 12 columns recommended; each row above 6 shows one more device.
+    return { rows: MIN_ROWS, min_rows: MIN_ROWS, max_rows: MAX_ROWS, columns: 12, min_columns: 9 };
   }
 
   connectedCallback(): void {
@@ -240,7 +241,7 @@ export class EnergieEauCard extends LitElement {
     // Statistics of another period are not shown (the new ones are on their way).
     const fresh = this._stats && sw && sw.start === w.start && sw.end === w.end;
     const period = fresh ? computePeriod(this._hass, this._config, this._stats!, w.start, live) : undefined;
-    const vm = buildModel(this._hass, this._config, period, live);
+    const vm = buildModel(this._hass, this._config, period, live, deviceSlots(this._height) - 1);
     const L = computeLayout(this._width || 500, this._height, {
       gridRings: gridRings(vm),
       homeRings: vm.home.mix.length ? 1 : 0,
@@ -406,12 +407,12 @@ export class EnergieEauCard extends LitElement {
         <button
           class="node small ${d.other ? 'dashed' : ''}"
           style="left:${p.x}px;top:${p.y}px;width:${L.r * 2}px;height:${L.r * 2}px;--c:var(--eec-device)"
-          title=${d.other ? t.others_hint : name}
+          title=${d.other ? t.others_hint.replace('{n}', String(vm.devices.length - 1)) : name}
           @click=${() => this._moreInfo(d.entity)}
         >
           <ha-icon .icon=${d.other ? ICONS.others : d.icon || ICONS.device}></ha-icon>
         </button>
-        <div class="dname" style="left:${p.x + L.r + 10}px;top:${p.y}px;max-width:${L.labelMax}px" title=${d.other ? t.others_hint : name}>
+        <div class="dname" style="left:${p.x + L.r + 10}px;top:${p.y}px;max-width:${L.labelMax}px" title=${d.other ? t.others_hint.replace('{n}', String(vm.devices.length - 1)) : name}>
           ${name}<span>${detail}</span>
         </div>
       `;
