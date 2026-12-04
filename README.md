@@ -9,7 +9,7 @@ Carte Lovelace pour Home Assistant qui montre, dans le style de la carte officie
 
 Elle occupe 12 colonnes × 6 lignes d'une vue Sections.
 
-> 🚧 En développement. Fait : rendu des valeurs instantanées et cumuls depuis minuit (kWh, litres, part bas carbone calculée heure par heure). Points animés : un point par flux, d'autant plus rapide que la puissance (ou le débit d'eau) est forte ; désactivables avec `animation: false` et masqués si le système demande de réduire les animations. À venir : éditeur visuel, suivi du sélecteur de dates du tableau Énergie.
+> 🚧 En développement. Fait : rendu des valeurs instantanées et cumuls depuis minuit (kWh, litres, part bas carbone calculée heure par heure). Points animés : un point par flux, d'autant plus rapide que la puissance (ou le débit d'eau) est forte ; désactivables avec `animation: false` et masqués si le système demande de réduire les animations. Éditeur visuel, avec une config pré-remplie depuis les préférences du tableau Énergie. À venir : suivi du sélecteur de dates du tableau Énergie.
 
 ## Calculs
 
@@ -29,6 +29,8 @@ Elle occupe 12 colonnes × 6 lignes d'une vue Sections.
 Copiez `energie-eau-card.js` (depuis la dernière release) dans `config/www/`, puis ajoutez la ressource `/local/energie-eau-card.js` (type module) dans **Paramètres → Tableaux de bord → Ressources**.
 
 ## Configuration
+
+Ajoutée depuis le sélecteur de cartes, la carte se pré-remplit avec les préférences du tableau Énergie : index et puissance du réseau, solaire, eau, appareils suivis, et le capteur de part fossile s'il en trouve un (unité %, « fossil » dans son nom). L'anneau Tempo est activé si des index de jours blancs ou rouges sont présents. Tout se règle ensuite dans l'éditeur visuel, ou en YAML :
 
 ```yaml
 type: custom:energie-eau-card
