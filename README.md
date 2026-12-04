@@ -9,7 +9,15 @@ Carte Lovelace pour Home Assistant qui montre, dans le style de la carte officie
 
 Elle occupe 12 colonnes × 6 lignes d'une vue Sections.
 
-> 🚧 En développement. Fait : rendu des valeurs instantanées et cumuls depuis minuit (kWh, litres, part bas carbone calculée heure par heure). Points animés : un point par flux, d'autant plus rapide que la puissance (ou le débit d'eau) est forte ; désactivables avec `animation: false` et masqués si le système demande de réduire les animations. Éditeur visuel, avec une config pré-remplie depuis les préférences du tableau Énergie. Suivi du sélecteur de dates du tableau Énergie. À venir : publication dans HACS.
+> 🧪 **Version bêta** (v0.1.0-beta.1). Dans HACS, activez « Afficher les versions bêta » sur le dépôt pour l'installer. Retours bienvenus dans les [issues](https://github.com/qtnlebrun/hacs-energie-eau-card/issues), en particulier : écart entre les cumuls de la carte et ceux du tableau Énergie, et suivi du sélecteur de dates.
+
+![Aujourd'hui, avec solaire et voiture en charge](https://raw.githubusercontent.com/qtnlebrun/hacs-energie-eau-card/main/docs/apercu-jour.png)
+
+| Semaine passée, thème sombre | Mobile |
+| --- | --- |
+| ![Semaine passée avec plusieurs couleurs Tempo](https://raw.githubusercontent.com/qtnlebrun/hacs-energie-eau-card/main/docs/apercu-semaine-sombre.png) | ![Vue étroite](https://raw.githubusercontent.com/qtnlebrun/hacs-energie-eau-card/main/docs/apercu-mobile.png) |
+
+Les points animés vont d'autant plus vite que la puissance (ou le débit d'eau) est forte ; désactivables avec `animation: false`, masqués si le système demande de réduire les animations. Captures faites avec des données fictives.
 
 ## Calculs
 
@@ -23,7 +31,8 @@ Elle occupe 12 colonnes × 6 lignes d'une vue Sections.
 ### HACS (dépôt personnalisé)
 
 1. HACS → menu ⋮ → **Dépôts personnalisés** → URL de ce dépôt, catégorie **Dashboard**.
-2. Installez **Carte Énergie & Eau**, puis rechargez le navigateur.
+2. Ouvrez **Carte Énergie & Eau**, menu ⋮ → **Retélécharger** (ou **Télécharger**) et cochez « Afficher les versions bêta » tant qu'il n'y a que la bêta.
+3. Rechargez le navigateur.
 
 ### Manuelle
 

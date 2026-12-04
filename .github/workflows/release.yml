@@ -23,3 +23,5 @@ jobs:
         with:
           files: dist/energie-eau-card.js
           generate_release_notes: true
+          # v0.1.0-beta.1 and the like are published as pre-releases (HACS: « Afficher les versions bêta »).
+          prerelease: ${{ contains(github.ref_name, '-') }}
