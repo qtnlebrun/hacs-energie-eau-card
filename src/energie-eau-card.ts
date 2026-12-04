@@ -1,0 +1,241 @@
+import { LitElement, html, nothing, svg, type PropertyValues, type TemplateResult } from 'lit';
+import { state } from 'lit/decorators.js';
+import { normalizeConfig, watchedEntities, type EnergieEauCardConfig, type NormalizedConfig } from './config';
+import { formatEnergy, formatFlow, formatPercent, formatPower, formatVolume } from './format';
+import { arc, CARD_HEIGHT, computeLayout, type Layout } from './layout';
+import { locale, strings } from './localize';
+import { buildModel, type MixKind, type ViewModel } from './model';
+import { styles } from './styles';
+import type { HomeAssistant, LovelaceGridOptions } from './types';
+
+export const CARD_TYPE = 'energie-eau-card';
+const VERSION = '0.1.0';
+
+const ICONS = {
+  solar: 'mdi:solar-power-variant',
+  grid: 'mdi:transmission-tower',
+  water: 'mdi:water',
+  home: 'mdi:home',
+  device: 'mdi:power-plug',
+  others: 'mdi:dots-horizontal',
+};
+
+const MIX_COLOR: Record<MixKind, string> = {
+  solar: 'var(--eec-solar)',
+  low_carbon: 'var(--eec-low-carbon)',
+  fossil: 'var(--eec-grid)',
+};
+
+export class EnergieEauCard extends LitElement {
+  static styles = styles;
+
+  private _hass?: HomeAssistant;
+  @state() private _config?: NormalizedConfig;
+  @state() private _width = 0;
+  @state() private _height = CARD_HEIGHT;
+  private _watched: string[] = [];
+  private _resize?: ResizeObserver;
+
+  set hass(hass: HomeAssistant) {
+    const old = this._hass;
+    this._hass = hass;
+    if (!old || this._watched.some((id) => old.states[id] !== hass.states[id])) {
+      this.requestUpdate('hass', old);
+    }
+  }
+
+  get hass(): HomeAssistant | undefined {
+    return this._hass;
+  }
+
+  setConfig(config: EnergieEauCardConfig): void {
+    this._config = normalizeConfig(config);
+    this._watched = watchedEntities(this._config);
+  }
+
+  getCardSize(): number {
+    return 8; // Masonry view: 1 unit = 50 px
+  }
+
+  getGridOptions(): LovelaceGridOptions {
+    return { rows: 6, min_rows: 6, max_rows: 6, columns: 12, min_columns: 9 };
+  }
+
+  connectedCallback(): void {
+    super.connectedCallback();
+    if (typeof ResizeObserver !== 'undefined') {
+      this._resize = new ResizeObserver((entries) => {
+        const rect = entries[0]?.contentRect;
+        if (rect && (Math.round(rect.width) !== this._width || Math.round(rect.height) !== this._height)) {
+          this._width = Math.round(rect.width);
+          this._height = Math.max(CARD_HEIGHT, Math.round(rect.height)) || CARD_HEIGHT;
+        }
+      });
+      this._resize.observe(this);
+    }
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._resize?.disconnect();
+    this._resize = undefined;
+  }
+
+  protected firstUpdated(_changed: PropertyValues): void {
+    if (!this._width) this._width = this.clientWidth || 500;
+  }
+
+  private _moreInfo(entityId?: string): void {
+    if (!entityId) return;
+    this.dispatchEvent(new CustomEvent('hass-more-info', { detail: { entityId }, bubbles: true, composed: true }));
+  }
+
+  protected render(): TemplateResult | typeof nothing {
+    if (!this._config || !this._hass) return nothing;
+    const t = strings(this._hass);
+    const lang = locale(this._hass);
+    const vm = buildModel(this._hass, this._config, undefined);
+    const L = computeLayout(this._width || 500, this._height);
+
+    return html`
+      <ha-card>
+        <div class="canvas ${L.narrow ? 'narrow' : ''}">
+          ${this._renderFlows(vm, L)}
+          <div class="header">
+            ${this._config.title ? html`<span class="title">${this._config.title}</span> · ` : nothing}${t.today}
+          </div>
+          ${this._renderNodes(vm, L, lang, t)}
+        </div>
+      </ha-card>
+    `;
+  }
+
+  private _renderFlows(vm: ViewModel, L: Layout): TemplateResult {
+    const flow = (d: string, color: string, value: number | null, dashed = false) => {
+      const active = value !== null && value > 0;
+      return svg`<path class="flow ${active ? 'active' : 'idle'} ${dashed ? 'dashed' : ''}" d=${d}
+        style=${active ? `stroke:${color}` : ''}></path>`;
+    };
+    const RR = L.R + 6;
+    const ring = (cx: number, cy: number, parts: { color: string; start: number; share: number }[], track: boolean) => svg`
+      ${track ? svg`<circle cx=${cx} cy=${cy} r=${RR} fill="none" stroke="var(--eec-idle)" stroke-width="4"></circle>` : nothing}
+      ${parts.map((p) => {
+        const a = arc(RR, p.start, p.share);
+        return svg`<circle cx=${cx} cy=${cy} r=${RR} fill="none" stroke=${p.color} stroke-width="4"
+          stroke-dasharray=${a.dasharray} stroke-dashoffset=${a.dashoffset}
+          transform="rotate(-90 ${cx} ${cy})"></circle>`;
+      })}`;
+
+    let start = 0;
+    const homeParts = vm.home.mix.map((m) => {
+      const p = { color: MIX_COLOR[m.kind], start, share: m.share };
+      start += m.share;
+      return p;
+    });
+    const low = vm.grid.lowCarbonShare;
+
+    return html`<svg class="flows" viewBox="0 0 ${L.width} ${L.height}" aria-hidden="true">
+      ${vm.solar ? flow(L.paths.solar, 'var(--eec-solar)', vm.solar.power) : nothing}
+      ${flow(L.paths.grid, 'var(--eec-grid)', vm.grid.power)}
+      ${flow(L.paths.water, 'var(--eec-water)', vm.water.flow)}
+      ${vm.devices.map((d, i) => flow(L.paths.devices[i], 'var(--eec-device)', d.power, d.other))}
+      ${low !== null && low > 0
+        ? ring(L.grid.x, L.grid.y, [{ color: 'var(--eec-low-carbon)', start: 0, share: low }], true)
+        : nothing}
+      ${homeParts.length ? ring(L.home.x, L.home.y, homeParts, false) : nothing}
+    </svg>`;
+  }
+
+  private _renderNodes(vm: ViewModel, L: Layout, lang: string, t: ReturnType<typeof strings>) {
+    const node = (
+      p: { x: number; y: number },
+      color: string,
+      icon: string,
+      big: string,
+      small: string,
+      label: string,
+      entity?: string,
+    ) => html`
+      <div class="label" style="left:${p.x}px;top:${p.y - L.R - 34}px">${label}</div>
+      <button
+        class="node"
+        style="left:${p.x}px;top:${p.y}px;width:${L.R * 2}px;height:${L.R * 2}px;--c:${color}"
+        title=${label}
+        @click=${() => this._moreInfo(entity)}
+      >
+        <ha-icon .icon=${icon}></ha-icon><b>${big}</b><small>${small}</small>
+      </button>
+    `;
+
+    const g = vm.grid;
+    const lowLine =
+      g.lowCarbonShare === null
+        ? nothing
+        : html`<div class="low-carbon" style="left:${L.grid.x}px;top:${L.grid.y + L.R + 12}px">
+            ${t.of_which}
+            ${g.lowCarbonEnergy !== null ? formatEnergy(lang, g.lowCarbonEnergy) : formatPower(lang, g.lowCarbonPower)}<br />${t.low_carbon}
+            (${formatPercent(lang, g.lowCarbonShare)})
+          </div>`;
+
+    const mix = vm.home.mix.length
+      ? html`<div class="mix" style="left:${L.home.x}px;top:${L.home.y + L.R + 12}px">
+          ${vm.home.mix.map(
+            (m) => html`<span style="color:${MIX_COLOR[m.kind]}" title=${t[`mix_${m.kind}`]}>${formatPercent(lang, m.share)}</span>`,
+          )}
+        </div>`
+      : nothing;
+
+    const devices = vm.devices.map((d, i) => {
+      const p = L.devices[i];
+      const name = d.other ? t.others : d.name;
+      const detail = `${formatPower(lang, d.power)} · ${formatEnergy(lang, d.energy)}`;
+      return html`
+        <button
+          class="node small ${d.other ? 'dashed' : ''}"
+          style="left:${p.x}px;top:${p.y}px;width:${L.r * 2}px;height:${L.r * 2}px;--c:var(--eec-device)"
+          title=${d.other ? t.others_hint : name}
+          @click=${() => this._moreInfo(d.entity)}
+        >
+          <ha-icon .icon=${d.other ? ICONS.others : d.icon || ICONS.device}></ha-icon>
+        </button>
+        <div class="dname" style="left:${p.x + L.r + 10}px;top:${p.y}px;max-width:${L.labelMax}px" title=${d.other ? t.others_hint : name}>
+          ${name}<span>${detail}</span>
+        </div>
+      `;
+    });
+
+    return html`
+      ${vm.solar
+        ? node(L.solar, 'var(--eec-solar)', ICONS.solar, formatPower(lang, vm.solar.power), formatEnergy(lang, vm.solar.energy), t.solar, vm.solar.entity)
+        : nothing}
+      ${node(L.grid, 'var(--eec-grid)', ICONS.grid, formatPower(lang, g.power), formatEnergy(lang, g.energy), t.grid, g.entity)}
+      ${lowLine}
+      ${node(L.water, 'var(--eec-water)', ICONS.water, formatFlow(lang, vm.water.flow), formatVolume(lang, vm.water.volume, vm.water.unit), t.water, vm.water.entity)}
+      ${node(L.home, 'var(--eec-home)', ICONS.home, formatPower(lang, vm.home.power), formatEnergy(lang, vm.home.energy), t.home, g.entity)}
+      ${mix} ${devices}
+    `;
+  }
+}
+
+if (!customElements.get(CARD_TYPE)) {
+  customElements.define(CARD_TYPE, EnergieEauCard);
+}
+
+declare global {
+  interface Window {
+    customCards?: Array<Record<string, unknown>>;
+  }
+}
+
+window.customCards = window.customCards || [];
+if (!window.customCards.some((c) => c.type === CARD_TYPE)) {
+  window.customCards.push({
+    type: CARD_TYPE,
+    name: 'Carte Énergie & Eau',
+    description: "Flux d'énergie (réseau, solaire, part bas carbone), eau et principaux appareils.",
+    preview: false, // true once getStubConfig reads the Energy preferences (step 5)
+    documentationURL: 'https://github.com/qtnlebrun/hacs-energie-eau-card',
+  });
+}
+
+console.info(`%c ENERGIE-EAU-CARD %c v${VERSION} `, 'background:#0f9d58;color:#fff;font-weight:600', '');

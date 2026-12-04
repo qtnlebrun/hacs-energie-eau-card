@@ -1,0 +1,170 @@
+import { css } from 'lit';
+
+export const styles = css`
+  :host {
+    --eec-solar: var(--energy-solar-color, #ff9800);
+    --eec-grid: var(--energy-grid-consumption-color, #488fc2);
+    --eec-low-carbon: var(--energy-non-fossil-color, #0f9d58);
+    --eec-water: var(--energy-water-color, #00bcd4);
+    --eec-device: var(--energie-eau-device-color, #8353d1);
+    --eec-home: var(--primary-text-color, #4a4f57);
+    --eec-idle: var(--divider-color, rgba(127, 127, 127, 0.3));
+    --eec-quiet: var(--secondary-text-color, #6b6f76);
+    --eec-bg: var(--ha-card-background, var(--card-background-color, #fff));
+    display: block;
+    height: 100%;
+  }
+  ha-card {
+    display: block;
+    position: relative;
+    height: 100%;
+    min-height: 376px;
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+  .canvas {
+    position: absolute;
+    inset: 0;
+  }
+  svg.flows {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .flow {
+    fill: none;
+    stroke-width: 1.5;
+  }
+  .flow.idle {
+    stroke: var(--eec-idle);
+  }
+  .flow.active {
+    opacity: 0.55;
+  }
+  .flow.dashed {
+    stroke-dasharray: 4 4;
+  }
+  .header {
+    position: absolute;
+    top: 12px;
+    left: 16px;
+    right: 16px;
+    font-size: 13px;
+    color: var(--eec-quiet);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .header .title {
+    color: var(--primary-text-color);
+    font-weight: 500;
+    font-size: 15px;
+  }
+  .node {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    box-sizing: border-box;
+    border-radius: 50%;
+    border: 2px solid var(--c);
+    background: var(--eec-bg);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    line-height: 1.15;
+    cursor: pointer;
+    color: var(--primary-text-color);
+    padding: 0;
+    font: inherit;
+  }
+  .node:focus-visible {
+    outline: 2px solid var(--primary-color, #03a9f4);
+    outline-offset: 4px;
+  }
+  .node.dashed {
+    border-style: dashed;
+  }
+  .node ha-icon {
+    --mdc-icon-size: 20px;
+    color: var(--c);
+    margin-bottom: 2px;
+  }
+  .node.small ha-icon {
+    margin: 0;
+  }
+  .node b {
+    font-weight: 500;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .node small {
+    font-size: 12px;
+    color: var(--eec-quiet);
+    white-space: nowrap;
+  }
+  .label {
+    position: absolute;
+    transform: translateX(-50%);
+    font-size: 13px;
+    line-height: 18px;
+    padding: 0 6px;
+    color: var(--eec-quiet);
+    background: var(--eec-bg);
+    white-space: nowrap;
+  }
+  .low-carbon {
+    position: absolute;
+    transform: translateX(-50%);
+    font-size: 12px;
+    line-height: 1.3;
+    color: var(--eec-low-carbon);
+    text-align: center;
+    white-space: nowrap;
+    font-weight: 500;
+  }
+  .mix {
+    position: absolute;
+    transform: translateX(-50%);
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+    display: flex;
+    gap: 6px;
+  }
+  .dname {
+    position: absolute;
+    transform: translateY(-50%);
+    font-size: 13px;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--primary-text-color);
+  }
+  .dname span {
+    display: block;
+    color: var(--eec-quiet);
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .narrow .node ha-icon {
+    --mdc-icon-size: 16px;
+  }
+  .narrow .node b {
+    font-size: 12px;
+  }
+  .narrow .node small,
+  .narrow .dname span {
+    font-size: 11px;
+  }
+  .narrow .dname {
+    font-size: 12px;
+  }
+  .narrow .mix {
+    display: none;
+  }
+`;

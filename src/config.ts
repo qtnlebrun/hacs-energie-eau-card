@@ -1,0 +1,165 @@
+/** Card configuration: types, defaults and validation (used by setConfig). */
+
+export type Period = 'today' | 'energy_date_selection';
+export type DevicesSort = 'energy' | 'power';
+export type WaterUnit = 'L' | 'm3';
+
+export interface DeviceConfig {
+  name?: string;
+  icon?: string;
+  power?: string;
+  energy?: string;
+}
+
+export interface EnergieEauCardConfig {
+  type: string;
+  title?: string;
+  period?: Period;
+  animation?: boolean;
+  devices_sort?: DevicesSort;
+  grid: {
+    power: string;
+    energy: string | string[];
+  };
+  solar?: {
+    power?: string;
+    energy?: string;
+  };
+  low_carbon: {
+    fossil_percentage: string;
+    co2_intensity?: string;
+  };
+  water: {
+    flow: string;
+    volume: string;
+    unit?: WaterUnit;
+  };
+  devices: DeviceConfig[];
+}
+
+/** Normalised configuration: defaults applied, lists always arrays. */
+export interface NormalizedConfig extends EnergieEauCardConfig {
+  period: Period;
+  animation: boolean;
+  devices_sort: DevicesSort;
+  grid: { power: string; energy: string | string[]; energyList: string[] };
+}
+
+export class ConfigError extends Error {}
+
+const isEntityId = (v: unknown): v is string =>
+  typeof v === 'string' && /^[a-z0-9_]+\.[a-z0-9_]+$/.test(v);
+
+function requireEntity(value: unknown, path: string): string {
+  if (!isEntityId(value)) {
+    throw new ConfigError(`« ${path} » est requis et doit être un identifiant d'entité (ex. sensor.xxx).`);
+  }
+  return value;
+}
+
+function optionalEntity(value: unknown, path: string): string | undefined {
+  if (value === undefined || value === null || value === '') return undefined;
+  return requireEntity(value, path);
+}
+
+function requireBlock(config: Record<string, unknown>, key: string): Record<string, unknown> {
+  const block = config[key];
+  if (!block || typeof block !== 'object' || Array.isArray(block)) {
+    throw new ConfigError(`Le bloc « ${key} » est requis.`);
+  }
+  return block as Record<string, unknown>;
+}
+
+export function normalizeConfig(input: unknown): NormalizedConfig {
+  if (!input || typeof input !== 'object') throw new ConfigError('Configuration invalide.');
+  const config = input as Record<string, unknown>;
+
+  const grid = requireBlock(config, 'grid');
+  const gridPower = requireEntity(grid.power, 'grid.power');
+  const rawEnergy = grid.energy;
+  const energyList = (Array.isArray(rawEnergy) ? rawEnergy : [rawEnergy]).map((e, i) =>
+    requireEntity(e, Array.isArray(rawEnergy) ? `grid.energy[${i}]` : 'grid.energy'),
+  );
+  if (energyList.length === 0) throw new ConfigError('« grid.energy » doit contenir au moins une entité.');
+
+  const lowCarbon = requireBlock(config, 'low_carbon');
+  const water = requireBlock(config, 'water');
+
+  let solar: EnergieEauCardConfig['solar'];
+  if (config.solar !== undefined && config.solar !== null) {
+    if (typeof config.solar !== 'object' || Array.isArray(config.solar)) {
+      throw new ConfigError('Le bloc « solar » doit contenir power et/ou energy.');
+    }
+    const s = config.solar as Record<string, unknown>;
+    solar = { power: optionalEntity(s.power, 'solar.power'), energy: optionalEntity(s.energy, 'solar.energy') };
+    if (!solar.power && !solar.energy) solar = undefined;
+  }
+
+  if (!Array.isArray(config.devices)) {
+    throw new ConfigError('La liste « devices » est requise (au moins un appareil).');
+  }
+  const devices: DeviceConfig[] = config.devices.map((d, i) => {
+    if (!d || typeof d !== 'object') throw new ConfigError(`devices[${i}] doit être un objet.`);
+    const dev = d as Record<string, unknown>;
+    const out: DeviceConfig = {
+      name: typeof dev.name === 'string' ? dev.name : undefined,
+      icon: typeof dev.icon === 'string' ? dev.icon : undefined,
+      power: optionalEntity(dev.power, `devices[${i}].power`),
+      energy: optionalEntity(dev.energy, `devices[${i}].energy`),
+    };
+    if (!out.power && !out.energy) {
+      throw new ConfigError(`devices[${i}] doit avoir au moins « power » ou « energy ».`);
+    }
+    return out;
+  });
+  if (devices.length === 0) throw new ConfigError('La liste « devices » doit contenir au moins un appareil.');
+
+  const period = config.period ?? 'today';
+  if (period !== 'today' && period !== 'energy_date_selection') {
+    throw new ConfigError('« period » doit valoir today ou energy_date_selection.');
+  }
+  const sort = config.devices_sort ?? 'energy';
+  if (sort !== 'energy' && sort !== 'power') {
+    throw new ConfigError('« devices_sort » doit valoir energy ou power.');
+  }
+  const unit = water.unit;
+  if (unit !== undefined && unit !== 'L' && unit !== 'm3') {
+    throw new ConfigError('« water.unit » doit valoir L ou m3.');
+  }
+
+  return {
+    type: String(config.type ?? 'custom:energie-eau-card'),
+    title: typeof config.title === 'string' && config.title.trim() ? config.title : undefined,
+    period,
+    animation: config.animation !== false,
+    devices_sort: sort,
+    grid: { power: gridPower, energy: rawEnergy as string | string[], energyList },
+    solar,
+    low_carbon: {
+      fossil_percentage: requireEntity(lowCarbon.fossil_percentage, 'low_carbon.fossil_percentage'),
+      co2_intensity: optionalEntity(lowCarbon.co2_intensity, 'low_carbon.co2_intensity'),
+    },
+    water: {
+      flow: requireEntity(water.flow, 'water.flow'),
+      volume: requireEntity(water.volume, 'water.volume'),
+      unit,
+    },
+    devices,
+  };
+}
+
+/** Every entity the card reads, used to skip re-renders when unrelated states change. */
+export function watchedEntities(c: NormalizedConfig): string[] {
+  const ids = [
+    c.grid.power,
+    ...c.grid.energyList,
+    c.solar?.power,
+    c.solar?.energy,
+    c.low_carbon.fossil_percentage,
+    c.low_carbon.co2_intensity,
+    c.water.flow,
+    c.water.volume,
+    ...c.devices.flatMap((d) => [d.power, d.energy]),
+  ];
+  return [...new Set(ids.filter((x): x is string => !!x))];
+}
