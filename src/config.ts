@@ -11,6 +11,8 @@ export type WaterUnit = 'L' | 'm3';
 export interface DeviceConfig {
   name?: string;
   icon?: string;
+  /** CSS colour; by default the device's colour in the Energy dashboard. */
+  color?: string;
   power?: string;
   energy?: string;
 }
@@ -138,6 +140,7 @@ export function normalizeConfig(input: unknown): NormalizedConfig {
     const out: DeviceConfig = {
       name: typeof dev.name === 'string' ? dev.name : undefined,
       icon: typeof dev.icon === 'string' ? dev.icon : undefined,
+      color: typeof dev.color === 'string' && dev.color.trim() ? dev.color.trim() : undefined,
       power: optionalEntity(dev.power, `devices[${i}].power`),
       energy: optionalEntity(dev.energy, `devices[${i}].energy`),
     };

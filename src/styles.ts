@@ -7,6 +7,7 @@ export const styles = css`
     --eec-low-carbon: var(--energy-non-fossil-color, #0f9d58);
     --eec-water: var(--energy-water-color, #00bcd4);
     --eec-device: var(--energie-eau-device-color, #8353d1);
+    --eec-others: var(--secondary-text-color, #6b6f76);
     --eec-home: var(--primary-text-color, #4a4f57);
     --eec-idle: var(--divider-color, rgba(127, 127, 127, 0.3));
     --eec-quiet: var(--secondary-text-color, #6b6f76);

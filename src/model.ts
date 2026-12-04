@@ -29,6 +29,8 @@ export interface MixPart {
 export interface DeviceView {
   name: string;
   icon?: string;
+  /** CSS colour of the circle and its flow; undefined = the card's device colour. */
+  color?: string;
   entity?: string; // clicked for more-info
   power: number | null;
   energy: number | null;
@@ -76,6 +78,7 @@ export function buildModel(
   period?: PeriodValues,
   live = true,
   topCount = TOP_DEVICES,
+  colors: (string | undefined)[] = [],
 ): ViewModel {
   const s = (id?: string) => stateOf(hass, id);
   const watts = (id?: string) => (id && live ? toWatts(s(id)) : null);
@@ -122,6 +125,7 @@ export function buildModel(
     return {
       name: d.name?.trim() || String(st?.attributes.friendly_name ?? entity ?? '?'),
       icon: d.icon ?? (st?.attributes.icon as string | undefined),
+      color: colors[i],
       entity,
       power: watts(d.power),
       energy: period?.deviceEnergy[i] ?? null,

@@ -103,9 +103,14 @@ function fakeStats(states) {
   return out;
 }
 
+// Energy preferences: the device order sets each device's colour, as in Home Assistant.
+const prefs = {
+  device_consumption: config.devices.map((d) => ({ stat_consumption: d.energy, stat_rate: d.power, name: d.name })),
+};
+
 for (const s of Object.values(scenarios)) {
   const stats = fakeStats(s.hass.states);
-  s.hass.callWS = async () => stats;
+  s.hass.callWS = async (msg) => (msg.type === 'energy/get_prefs' ? prefs : stats);
 }
 
 // « Semaine passée »: an Energy date selector set on the last 7 full days
@@ -158,5 +163,5 @@ weekHass.connection = {
     subscribe: () => () => undefined,
   },
 };
-weekHass.callWS = async (msg) => weekStats(Date.parse(msg.start_time) + HOUR, Date.parse(msg.end_time ?? new Date(weekEnd).toISOString()));
+weekHass.callWS = async (msg) => msg.type === 'energy/get_prefs' ? prefs : weekStats(Date.parse(msg.start_time) + HOUR, Date.parse(msg.end_time ?? new Date(weekEnd).toISOString()));
 scenarios.week = { hass: weekHass };

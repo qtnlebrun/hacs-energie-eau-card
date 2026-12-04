@@ -62,6 +62,7 @@ describe('energie-eau-card with statistics', () => {
     const hass = sampleHass();
     hass.states['sensor.grid_energy_offpeak'] = { entity_id: 'sensor.grid_energy_offpeak', state: '12', attributes: { unit_of_measurement: 'kWh' } };
     hass.callWS = (async (msg: Record<string, unknown>) => {
+      if (msg.type === 'energy/get_prefs') return {};
       calls.push(msg);
       return {
         'sensor.grid_energy_offpeak': [
@@ -173,6 +174,7 @@ describe('energie-eau-card and the Energy date selector', () => {
     hass.panelUrl = 'maison';
     hass.connection = { _energy_maison: collection };
     hass.callWS = (async (msg: Record<string, unknown>) => {
+      if (msg.type === 'energy/get_prefs') return {};
       calls.push(msg);
       const t0 = Date.parse(msg.start_time as string) + hour;
       return {
@@ -242,6 +244,29 @@ describe('energie-eau-card and the Energy date selector', () => {
     expect(text(el)).toContain("Aujourd'hui");
     expect(calls[0].end_time).toBeUndefined();
     expect(sel.subs).toHaveLength(0);
+    el.remove();
+  });
+});
+
+describe('energie-eau-card device colours', () => {
+  it('colours each device like the Energy dashboard', async () => {
+    const hass = sampleHass();
+    hass.callWS = (async (msg: Record<string, unknown>) =>
+      msg.type === 'energy/get_prefs'
+        ? { device_consumption: [{ stat_consumption: 'sensor.d_energy' }, { stat_consumption: 'sensor.b_energy' }] }
+        : {}) as HomeAssistant['callWS'];
+    const el = document.createElement('energie-eau-card') as EnergieEauCard;
+    el.setConfig(baseConfig as never);
+    el.hass = hass;
+    document.body.appendChild(el);
+    await new Promise((r) => setTimeout(r, 0));
+    await el.updateComplete;
+    const styles = [...el.shadowRoot!.querySelectorAll<HTMLElement>('.node.small')].map((n) => n.getAttribute('style') ?? '');
+    // power order: B (700 W), D (300 W), A (100 W), then « Autres »
+    expect(styles[0]).toContain('--graph-color-2');
+    expect(styles[1]).toContain('--graph-color-1');
+    expect(styles[2]).toContain('var(--eec-device)');
+    expect(styles[3]).toContain('var(--eec-others)');
     el.remove();
   });
 });
