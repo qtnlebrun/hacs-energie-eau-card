@@ -11,6 +11,14 @@ export interface DeviceConfig {
   energy?: string;
 }
 
+export interface GridIndexConfig {
+  entity: string;
+  name?: string;
+  color?: string;
+}
+
+export type TariffPreset = 'tempo' | 'none';
+
 export interface EnergieEauCardConfig {
   type: string;
   title?: string;
@@ -19,7 +27,11 @@ export interface EnergieEauCardConfig {
   devices_sort?: DevicesSort;
   grid: {
     power: string;
-    energy: string | string[];
+    energy: string | GridIndexConfig | (string | GridIndexConfig)[];
+  };
+  /** Present = draw the tariff ring around the grid circle. */
+  tariffs?: {
+    preset?: TariffPreset;
   };
   solar?: {
     power?: string;
@@ -42,7 +54,13 @@ export interface NormalizedConfig extends EnergieEauCardConfig {
   period: Period;
   animation: boolean;
   devices_sort: DevicesSort;
-  grid: { power: string; energy: string | string[]; energyList: string[] };
+  grid: {
+    power: string;
+    energy: EnergieEauCardConfig['grid']['energy'];
+    energyList: string[];
+    indexes: GridIndexConfig[];
+  };
+  tariffs?: { preset: TariffPreset };
 }
 
 export class ConfigError extends Error {}
@@ -77,9 +95,19 @@ export function normalizeConfig(input: unknown): NormalizedConfig {
   const grid = requireBlock(config, 'grid');
   const gridPower = requireEntity(grid.power, 'grid.power');
   const rawEnergy = grid.energy;
-  const energyList = (Array.isArray(rawEnergy) ? rawEnergy : [rawEnergy]).map((e, i) =>
-    requireEntity(e, Array.isArray(rawEnergy) ? `grid.energy[${i}]` : 'grid.energy'),
-  );
+  const indexes: GridIndexConfig[] = (Array.isArray(rawEnergy) ? rawEnergy : [rawEnergy]).map((e, i) => {
+    const path = Array.isArray(rawEnergy) ? `grid.energy[${i}]` : 'grid.energy';
+    if (e && typeof e === 'object') {
+      const o = e as Record<string, unknown>;
+      return {
+        entity: requireEntity(o.entity, `${path}.entity`),
+        name: typeof o.name === 'string' && o.name.trim() ? o.name : undefined,
+        color: typeof o.color === 'string' && o.color.trim() ? o.color : undefined,
+      };
+    }
+    return { entity: requireEntity(e, path) };
+  });
+  const energyList = indexes.map((x) => x.entity);
   if (energyList.length === 0) throw new ConfigError('« grid.energy » doit contenir au moins une entité.');
 
   const lowCarbon = requireBlock(config, 'low_carbon');
@@ -122,6 +150,14 @@ export function normalizeConfig(input: unknown): NormalizedConfig {
   if (sort !== 'energy' && sort !== 'power') {
     throw new ConfigError('« devices_sort » doit valoir energy ou power.');
   }
+  let tariffs: NormalizedConfig['tariffs'];
+  if (config.tariffs !== undefined && config.tariffs !== null) {
+    const t = (typeof config.tariffs === 'object' ? config.tariffs : {}) as Record<string, unknown>;
+    const preset = t.preset ?? 'none';
+    if (preset !== 'tempo' && preset !== 'none') throw new ConfigError('« tariffs.preset » doit valoir tempo ou none.');
+    tariffs = { preset };
+  }
+
   const unit = water.unit;
   if (unit !== undefined && unit !== 'L' && unit !== 'm3') {
     throw new ConfigError('« water.unit » doit valoir L ou m3.');
@@ -133,7 +169,8 @@ export function normalizeConfig(input: unknown): NormalizedConfig {
     period,
     animation: config.animation !== false,
     devices_sort: sort,
-    grid: { power: gridPower, energy: rawEnergy as string | string[], energyList },
+    grid: { power: gridPower, energy: rawEnergy as EnergieEauCardConfig['grid']['energy'], energyList, indexes },
+    tariffs,
     solar,
     low_carbon: {
       fossil_percentage: requireEntity(lowCarbon.fossil_percentage, 'low_carbon.fossil_percentage'),

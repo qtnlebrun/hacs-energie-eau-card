@@ -28,32 +28,52 @@ export interface Layout {
   };
 }
 
-export function computeLayout(width: number, height = CARD_HEIGHT): Layout {
+/** Radius where each ring is drawn (stroke 4 px), from the circle's radius. */
+export const RING_GAP = 6; // first ring at R + 6
+export const RING_STEP = 6; // second ring at R + 12
+/** Flows start or stop this far outside a circle's outermost ring. */
+const FLOW_CLEARANCE = 4;
+const RING_HALF_STROKE = 2;
+
+/** Distance from a circle's centre where flows must stop, for a given number of rings. */
+export function flowRadius(R: number, rings: number): number {
+  if (rings <= 0) return R + FLOW_CLEARANCE;
+  return R + RING_GAP + (rings - 1) * RING_STEP + RING_HALF_STROKE + FLOW_CLEARANCE;
+}
+
+export interface LayoutOptions {
+  gridRings?: number; // rings around the grid circle (low-carbon, tariffs)
+  homeRings?: number;
+}
+
+export function computeLayout(width: number, height = CARD_HEIGHT, opts: LayoutOptions = {}): Layout {
   const W = Math.max(width, 280);
   const narrow = W < 520;
   const R = narrow ? 30 : 40;
   const r = narrow ? 18 : 26;
-  const c1 = W * 0.17;
-  const c2 = W * (narrow ? 0.4 : 0.45);
-  const dx = W * (narrow ? 0.6 : 0.68);
+  const c1 = W * (narrow ? 0.15 : 0.17);
+  const c2 = W * (narrow ? 0.43 : 0.45);
+  const dx = W * (narrow ? 0.64 : 0.68);
   const scaleY = height / CARD_HEIGHT;
   const ty = 112 * scaleY;
   const my = 282 * scaleY;
   const dys = [62, 148, 234, 320].map((y) => y * scaleY);
-  const busX = (c2 + R + dx - r) / 2;
+  const gOut = flowRadius(R, opts.gridRings ?? 1);
+  const hOut = flowRadius(R, opts.homeRings ?? 1);
+  const busX = (c2 + hOut + dx - r) / 2;
 
   // Solar: leaves the circle on its right, turns down with a rounded elbow,
   // enters the house on its left side, above the grid flow.
   const sx = c1 + R;
   const sy = ty;
-  const ex = c2 - R * 0.94 - 8;
   const ey = my - R * 0.34;
+  const ex = c2 - Math.sqrt(hOut * hOut - (R * 0.34) ** 2);
   const X = Math.max(sx + 14, ex - 26);
   const k = Math.min(16, (X - sx) / 2, (ey - sy) / 2);
   const solarPath = `M${sx} ${sy}H${X - k}Q${X} ${sy} ${X} ${sy + k}V${ey - k}Q${X} ${ey} ${X + k} ${ey}H${ex}`;
 
   const devicePath = (y: number) => {
-    const startX = c2 + R + 4;
+    const startX = c2 + hOut;
     const dir = y < my ? -1 : 1;
     const kk = Math.min(10, Math.abs(y - my) / 2);
     if (kk < 1) return `M${startX} ${my}H${dx - r}`;
@@ -75,11 +95,26 @@ export function computeLayout(width: number, height = CARD_HEIGHT): Layout {
     labelMax: Math.max(40, W - (dx + r + 10) - 8),
     paths: {
       solar: solarPath,
-      grid: `M${c1 + R} ${my}H${c2 - R - 4}`,
-      water: `M${c2} ${ty + R}V${my - R - 4}`,
+      grid: `M${c1 + gOut} ${my}H${c2 - hOut}`,
+      water: `M${c2} ${ty + R + FLOW_CLEARANCE}V${my - hOut}`,
       devices: dys.map(devicePath),
     },
   };
+}
+
+/**
+ * Lengths of a ring's arcs: proportional to the shares, but never shorter than
+ * `minLen`, the others shrinking to make room. Sums to the circumference.
+ */
+export function ringLengths(shares: number[], circumference: number, minLen = 6): number[] {
+  const total = shares.reduce((a, b) => a + b, 0);
+  if (total <= 0) return shares.map(() => 0);
+  const raw = shares.map((s) => (s / total) * circumference);
+  const small = raw.map((l) => l > 0 && l < minLen);
+  const fixed = small.filter(Boolean).length * minLen;
+  const rest = raw.reduce((a, l, i) => a + (small[i] ? 0 : l), 0);
+  const k = rest > 0 ? Math.max(0, circumference - fixed) / rest : 0;
+  return raw.map((l, i) => (l <= 0 ? 0 : small[i] ? minLen : l * k));
 }
 
 /** Dash pattern for an arc of a ring: [visible length, gap], plus its offset. */

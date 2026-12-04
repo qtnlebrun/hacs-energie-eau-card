@@ -3,8 +3,10 @@ export const config = {
   type: 'custom:energie-eau-card',
   grid: {
     power: 'sensor.grid_power',
-    energy: ['sensor.grid_energy_offpeak', 'sensor.grid_energy_peak'],
+    energy: ['sensor.index_hc_bleu', 'sensor.index_hp_bleu', 'sensor.index_hc_blanc',
+      'sensor.index_hp_blanc', 'sensor.index_hc_rouge', 'sensor.index_hp_rouge'],
   },
+  tariffs: { preset: 'tempo' },
   solar: { power: 'sensor.solar_power', energy: 'sensor.solar_energy' },
   low_carbon: { fossil_percentage: 'sensor.grid_fossil_fuel_percentage' },
   water: { flow: 'sensor.water_flow', volume: 'sensor.water_volume' },
@@ -72,8 +74,13 @@ function fakeStats(states) {
   };
   const night = (i) => (i < 7 ? 1 : 0.4);
   const out = {
-    'sensor.grid_energy_offpeak': counter((i) => (i < 6 ? night(i) : 0)),
-    'sensor.grid_energy_peak': counter((i) => (i >= 6 ? 0.6 : 0)),
+    // Yesterday was blue, today is white: blue off-peak until 06:00, then white peak.
+    'sensor.index_hc_bleu': counter((i) => (i < 6 ? night(i) : 0)),
+    'sensor.index_hp_bleu': counter(() => 0),
+    'sensor.index_hc_blanc': counter(() => 0),
+    'sensor.index_hp_blanc': counter((i) => (i >= 6 ? 0.6 : 0)),
+    'sensor.index_hc_rouge': counter(() => 0),
+    'sensor.index_hp_rouge': counter(() => 0),
     'sensor.solar_energy': counter((i) => (i >= 9 && i < 17 ? 0.8 : 0)),
     'sensor.grid_fossil_fuel_percentage': Array.from({ length: hours }, (_, i) => ({
       start: t0 + i * HOUR, end: t0 + (i + 1) * HOUR, mean: 10 + (i % 8),

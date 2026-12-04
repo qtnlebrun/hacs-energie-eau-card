@@ -36,8 +36,12 @@ title: Énergie           # optionnel
 grid:
   power: sensor.grid_power
   energy:                # une entité ou une liste (index sommés)
-    - sensor.grid_energy_offpeak
-    - sensor.grid_energy_peak
+    - sensor.index_hc_bleu
+    - entity: sensor.index_hp_bleu
+      name: Jour bleu      # optionnel
+      color: "#1f5fbf"     # optionnel
+tariffs:                 # optionnel : anneau des tarifs autour du réseau
+  preset: tempo          # ou none
 solar:                   # optionnel
   power: sensor.solar_power
   energy: sensor.solar_energy
@@ -60,7 +64,8 @@ devices:
 | Clé | Requis | Rôle |
 | --- | --- | --- |
 | `grid.power` | oui | Puissance tirée du réseau |
-| `grid.energy` | oui | Index d'énergie du réseau (une entité ou une liste, sommés) |
+| `grid.energy` | oui | Index d'énergie du réseau (une entité ou une liste, sommés) ; chaque index peut être un objet `entity`, `name`, `color` |
+| `tariffs.preset` | non | Avec un bloc `tariffs`, un anneau découpe l'énergie réseau par index. `tempo` déduit noms et couleurs (HC/HP, Bleu/Blanc/Rouge) des noms d'entités ; `none` utilise le nom de l'entité et une palette |
 | `solar.power`, `solar.energy` | non | Production solaire ; sans ce bloc, le cercle Solaire est masqué |
 | `low_carbon.fossil_percentage` | oui | Part fossile du réseau en % |
 | `low_carbon.co2_intensity` | non | Intensité carbone (gCO2eq/kWh) |
@@ -72,7 +77,7 @@ devices:
 | `animation` | non | `false` pour couper les points animés |
 | `title` | non | Titre affiché en haut à gauche |
 
-Cliquer sur un cercle ouvre la fenêtre d'informations de son entité.
+Cliquer sur un cercle ouvre la fenêtre d'informations de son entité. Le survol du cercle Réseau donne les kWh de chaque tarif.
 
 ## Développement
 
