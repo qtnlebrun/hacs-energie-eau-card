@@ -25,7 +25,7 @@ import { getStubConfig } from './editor/stub';
 import type { HomeAssistant, LovelaceGridOptions } from './types';
 
 export const CARD_TYPE = 'energie-eau-card';
-const VERSION = '0.1.0';
+const VERSION = '0.1.0-beta.1';
 const REFRESH_MS = 5 * 60_000;
 
 const ICONS = {

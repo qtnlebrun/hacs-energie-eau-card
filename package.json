@@ -1,6 +1,6 @@
 {
   "name": "energie-eau-card",
-  "version": "0.1.0",
+  "version": "0.1.0-beta.1",
   "description": "Carte Lovelace pour Home Assistant : flux d'énergie (réseau, solaire, part bas carbone), eau et principaux appareils, dans le style de la carte Energy distribution.",
   "type": "module",
   "license": "MIT",
