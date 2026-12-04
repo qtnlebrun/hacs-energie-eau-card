@@ -10,6 +10,8 @@ import { fetchStatistics } from './data/statistics';
 import { hourStart, startOfDay } from './data/time';
 import { buildModel, type MixKind, type ViewModel } from './model';
 import { styles } from './styles';
+import './editor/editor';
+import { getStubConfig } from './editor/stub';
 import type { HomeAssistant, LovelaceGridOptions } from './types';
 
 export const CARD_TYPE = 'energie-eau-card';
@@ -73,6 +75,14 @@ export class EnergieEauCard extends LitElement {
 
   getCardSize(): number {
     return 8; // Masonry view: 1 unit = 50 px
+  }
+
+  static getConfigElement(): HTMLElement {
+    return document.createElement('energie-eau-card-editor');
+  }
+
+  static getStubConfig(hass: HomeAssistant) {
+    return getStubConfig(hass);
   }
 
   getGridOptions(): LovelaceGridOptions {
@@ -355,7 +365,7 @@ if (!window.customCards.some((c) => c.type === CARD_TYPE)) {
     type: CARD_TYPE,
     name: 'Carte Énergie & Eau',
     description: "Flux d'énergie (réseau, solaire, part bas carbone), eau et principaux appareils.",
-    preview: false, // true once getStubConfig reads the Energy preferences (step 5)
+    preview: true,
     documentationURL: 'https://github.com/qtnlebrun/hacs-energie-eau-card',
   });
 }
