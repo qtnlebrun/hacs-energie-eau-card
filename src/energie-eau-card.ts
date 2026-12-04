@@ -21,11 +21,12 @@ import {
 import { buildModel, type MixKind, type ViewModel } from './model';
 import { styles } from './styles';
 import './editor/editor';
-import { getStubConfig } from './editor/stub';
+import { getStubConfig, type EnergyPrefs } from './editor/stub';
+import { deviceColors } from './colors';
 import type { HomeAssistant, LovelaceGridOptions } from './types';
 
 export const CARD_TYPE = 'energie-eau-card';
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const REFRESH_MS = 5 * 60_000;
 
 const ICONS = {
@@ -42,6 +43,10 @@ const MIX_COLOR: Record<MixKind, string> = {
   low_carbon: 'var(--eec-low-carbon)',
   fossil: 'var(--eec-grid)',
 };
+
+/** Same colour as in Home Assistant's Energy cards when known; « Autres » in grey. */
+const deviceColor = (d: { other?: boolean; color?: string }) =>
+  d.other ? 'var(--eec-others)' : (d.color ?? 'var(--eec-device)');
 
 /** Rings drawn around the grid circle: low-carbon share, then tariffs. */
 const gridRings = (vm: ViewModel) =>
@@ -61,6 +66,9 @@ export class EnergieEauCard extends LitElement {
   private _statsWindow?: PeriodWindow; // period the statistics belong to
   private _fetchedHour = 0; // hour of the last fetch
   private _fetching = false;
+  /** Energy preferences, for the devices' colours; asked again each hour. */
+  @state() private _prefs?: EnergyPrefs;
+  private _prefsHour = 0;
   private _timer?: ReturnType<typeof setInterval>;
   /** Energy date selector followed (period: auto), and its period. */
   private _collection?: EnergyCollectionLike;
@@ -194,6 +202,13 @@ export class EnergieEauCard extends LitElement {
     const now = Date.now();
     const w = this._window(now);
     this._fetchedHour = hourStart(now);
+    if (this._prefsHour !== hourStart(now)) {
+      this._prefsHour = hourStart(now);
+      hass
+        .callWS?.<EnergyPrefs>({ type: 'energy/get_prefs' })
+        .then((p) => (this._prefs = p ?? undefined))
+        .catch(() => undefined); // no Energy dashboard: default colours
+    }
     try {
       const stats = await fetchStatistics(hass, statisticIds(config), w.start, isLive(w, now) ? undefined : w.end);
       if (config === this._config) {
@@ -241,7 +256,14 @@ export class EnergieEauCard extends LitElement {
     // Statistics of another period are not shown (the new ones are on their way).
     const fresh = this._stats && sw && sw.start === w.start && sw.end === w.end;
     const period = fresh ? computePeriod(this._hass, this._config, this._stats!, w.start, live) : undefined;
-    const vm = buildModel(this._hass, this._config, period, live, deviceSlots(this._height) - 1);
+    const vm = buildModel(
+      this._hass,
+      this._config,
+      period,
+      live,
+      deviceSlots(this._height) - 1,
+      deviceColors(this._config.devices, this._prefs),
+    );
     const L = computeLayout(this._width || 500, this._height, {
       gridRings: gridRings(vm),
       homeRings: vm.home.mix.length ? 1 : 0,
@@ -342,7 +364,7 @@ export class EnergieEauCard extends LitElement {
       ${vm.solar ? flow(L.paths.solar, 'var(--eec-solar)', v(vm.solar.power, vm.solar.energy)) : nothing}
       ${flow(L.paths.grid, 'var(--eec-grid)', v(vm.grid.power, vm.grid.energy))}
       ${flow(L.paths.water, 'var(--eec-water)', v(vm.water.flow, vm.water.volume), false, WATER_FLOW_MAX)}
-      ${vm.devices.map((d, i) => flow(L.paths.devices[i], 'var(--eec-device)', v(d.power, d.energy), d.other))}
+      ${vm.devices.map((d, i) => flow(L.paths.devices[i], deviceColor(d), v(d.power, d.energy), d.other))}
       ${low !== null && low > 0
         ? ring(L.grid.x, L.grid.y, RR, [{ color: 'var(--eec-low-carbon)', start: 0, share: low }], true)
         : nothing}
@@ -406,7 +428,7 @@ export class EnergieEauCard extends LitElement {
       return html`
         <button
           class="node small ${d.other ? 'dashed' : ''}"
-          style="left:${p.x}px;top:${p.y}px;width:${L.r * 2}px;height:${L.r * 2}px;--c:var(--eec-device)"
+          style="left:${p.x}px;top:${p.y}px;width:${L.r * 2}px;height:${L.r * 2}px;--c:${deviceColor(d)}"
           title=${d.other ? t.others_hint.replace('{n}', String(vm.devices.length - 1)) : name}
           @click=${() => this._moreInfo(d.entity)}
         >

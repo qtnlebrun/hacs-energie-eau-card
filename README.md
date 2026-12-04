@@ -19,6 +19,10 @@ Retours et suggestions bienvenus dans les [issues](https://github.com/qtnlebrun/
 
 Les points animés vont d'autant plus vite que la puissance (ou le débit d'eau) est forte ; désactivables avec `animation: false`, masqués si le système demande de réduire les animations. Captures faites avec des données fictives.
 
+## Couleurs des appareils
+
+Chaque appareil prend la même couleur que dans les cartes Énergie de Home Assistant (graphique des appareils, Sankey) : celle de sa position dans la liste des appareils du tableau Énergie, retrouvé par son entité d'énergie (sinon de puissance). Le thème peut les changer avec `--graph-color-N` ou `--color-N`, comme pour ces cartes. Un appareil absent du tableau Énergie garde la couleur par défaut de la carte (`--energie-eau-device-color`), sauf s'il a un `color` (toute couleur CSS). « Autres » est en gris.
+
 ## Calculs
 
 - Les cumuls viennent des statistiques longue durée (`recorder/statistics_during_period`, période horaire), depuis minuit dans le fuseau de Home Assistant, rafraîchies toutes les 5 minutes et à chaque nouvelle heure. L'heure en cours, pas encore compilée, est ajoutée à partir de l'état actuel des compteurs.
@@ -82,7 +86,7 @@ devices:
 | `low_carbon.co2_intensity` | non | Intensité carbone (gCO2eq/kWh) |
 | `water.flow`, `water.volume` | oui | Débit et compteur de volume d'eau |
 | `water.unit` | non | `L` ou `m3` (défaut : unité de l'entité) |
-| `devices` | oui | Liste d'appareils : `name`, `icon`, `power`, `energy` |
+| `devices` | oui | Liste d'appareils : `name`, `icon`, `power`, `energy`, `color` (optionnel) |
 | `devices_sort` | non | `energy` (défaut) ou `power` |
 | `period` | non | `auto` (défaut : suit le sélecteur de dates Énergie de la vue, sinon aujourd'hui) ou `today` (toujours aujourd'hui) |
 | `collection_key` | non | Pour suivre un sélecteur de dates précis : la même valeur que son `collection_key` (commence par `energy_`) |
