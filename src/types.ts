@@ -21,6 +21,10 @@ export interface HomeAssistant {
   config?: { time_zone?: string };
   themes?: { darkMode?: boolean };
   callWS?<T>(msg: Record<string, unknown>): Promise<T>;
+  /** WebSocket connection; the frontend keeps the Energy date selector's collection on it. */
+  connection?: unknown;
+  /** Path of the current dashboard (e.g. "lovelace"). */
+  panelUrl?: string;
 }
 
 export interface LovelaceGridOptions {

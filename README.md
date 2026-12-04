@@ -9,11 +9,12 @@ Carte Lovelace pour Home Assistant qui montre, dans le style de la carte officie
 
 Elle occupe 12 colonnes × 6 lignes d'une vue Sections.
 
-> 🚧 En développement. Fait : rendu des valeurs instantanées et cumuls depuis minuit (kWh, litres, part bas carbone calculée heure par heure). Points animés : un point par flux, d'autant plus rapide que la puissance (ou le débit d'eau) est forte ; désactivables avec `animation: false` et masqués si le système demande de réduire les animations. Éditeur visuel, avec une config pré-remplie depuis les préférences du tableau Énergie. À venir : suivi du sélecteur de dates du tableau Énergie.
+> 🚧 En développement. Fait : rendu des valeurs instantanées et cumuls depuis minuit (kWh, litres, part bas carbone calculée heure par heure). Points animés : un point par flux, d'autant plus rapide que la puissance (ou le débit d'eau) est forte ; désactivables avec `animation: false` et masqués si le système demande de réduire les animations. Éditeur visuel, avec une config pré-remplie depuis les préférences du tableau Énergie. Suivi du sélecteur de dates du tableau Énergie. À venir : publication dans HACS.
 
 ## Calculs
 
 - Les cumuls viennent des statistiques longue durée (`recorder/statistics_during_period`, période horaire), depuis minuit dans le fuseau de Home Assistant, rafraîchies toutes les 5 minutes et à chaque nouvelle heure. L'heure en cours, pas encore compilée, est ajoutée à partir de l'état actuel des compteurs.
+- Période : si la vue contient une carte « Sélecteur de dates Énergie » (`energy-date-selection`), la carte suit la période choisie (jour, semaine, mois…), sinon elle affiche aujourd'hui. Le titre indique la période (« Aujourd'hui », « Hier », « 1–7 déc. »). Quand la période ne contient pas l'instant présent, la carte n'affiche aucune valeur instantanée : les cercles montrent l'énergie (ou le volume d'eau) de la période, les flux restent colorés là où il y a eu consommation mais sans points animés, et les appareils sont classés par énergie, même avec `devices_sort: power`.
 - Énergie bas carbone = Σ des heures de l'énergie réseau de l'heure × (1 − part fossile moyenne de l'heure / 100). Une heure sans part fossile est comptée avec la dernière valeur connue ; la carte le signale par un astérisque et une infobulle.
 - Les entités d'énergie et de volume doivent donc avoir des statistiques (`state_class: total` ou `total_increasing`), comme pour le tableau Énergie.
 
@@ -75,7 +76,8 @@ devices:
 | `water.unit` | non | `L` ou `m3` (défaut : unité de l'entité) |
 | `devices` | oui | Liste d'appareils : `name`, `icon`, `power`, `energy` |
 | `devices_sort` | non | `energy` (défaut) ou `power` |
-| `period` | non | `today` (défaut) ou `energy_date_selection` |
+| `period` | non | `auto` (défaut : suit le sélecteur de dates Énergie de la vue, sinon aujourd'hui) ou `today` (toujours aujourd'hui) |
+| `collection_key` | non | Pour suivre un sélecteur de dates précis : la même valeur que son `collection_key` (commence par `energy_`) |
 | `animation` | non | `false` pour couper les points animés |
 | `title` | non | Titre affiché en haut à gauche |
 

@@ -1,6 +1,10 @@
 /** Card configuration: types, defaults and validation (used by setConfig). */
 
-export type Period = 'today' | 'energy_date_selection';
+/**
+ * auto: follows the Energy date selector of the dashboard when there is one, else today.
+ * today: always today. energy_date_selection is the former name of auto.
+ */
+export type Period = 'auto' | 'today';
 export type DevicesSort = 'energy' | 'power';
 export type WaterUnit = 'L' | 'm3';
 
@@ -22,7 +26,9 @@ export type TariffPreset = 'tempo' | 'none';
 export interface EnergieEauCardConfig {
   type: string;
   title?: string;
-  period?: Period;
+  period?: Period | 'energy_date_selection';
+  /** Key of the Energy date selector to follow (its own collection_key), YAML only. */
+  collection_key?: string;
   animation?: boolean;
   devices_sort?: DevicesSort;
   grid: {
@@ -142,9 +148,14 @@ export function normalizeConfig(input: unknown): NormalizedConfig {
   });
   if (devices.length === 0) throw new ConfigError('La liste « devices » doit contenir au moins un appareil.');
 
-  const period = config.period ?? 'today';
-  if (period !== 'today' && period !== 'energy_date_selection') {
-    throw new ConfigError('« period » doit valoir today ou energy_date_selection.');
+  const rawPeriod = config.period ?? 'auto';
+  if (rawPeriod !== 'auto' && rawPeriod !== 'today' && rawPeriod !== 'energy_date_selection') {
+    throw new ConfigError('« period » doit valoir auto ou today.');
+  }
+  const period: Period = rawPeriod === 'today' ? 'today' : 'auto';
+  const collectionKey = config.collection_key;
+  if (collectionKey !== undefined && (typeof collectionKey !== 'string' || !collectionKey.startsWith('energy_'))) {
+    throw new ConfigError('« collection_key » doit commencer par energy_ (comme celle du sélecteur de dates).');
   }
   const sort = config.devices_sort ?? 'energy';
   if (sort !== 'energy' && sort !== 'power') {
@@ -167,6 +178,7 @@ export function normalizeConfig(input: unknown): NormalizedConfig {
     type: String(config.type ?? 'custom:energie-eau-card'),
     title: typeof config.title === 'string' && config.title.trim() ? config.title : undefined,
     period,
+    ...(collectionKey ? { collection_key: collectionKey } : {}),
     animation: config.animation !== false,
     devices_sort: sort,
     grid: { power: gridPower, energy: rawEnergy as EnergieEauCardConfig['grid']['energy'], energyList, indexes },

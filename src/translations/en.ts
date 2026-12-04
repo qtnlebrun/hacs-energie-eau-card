@@ -4,6 +4,7 @@ export const en: typeof fr = {
   name: 'Energy & Water card',
   description: 'Energy flows (grid, solar, low-carbon share), water and top devices.',
   today: 'Today',
+  yesterday: 'Yesterday',
   solar: 'Solar',
   grid: 'Grid',
   water: 'Water',

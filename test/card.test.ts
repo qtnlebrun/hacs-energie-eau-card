@@ -143,3 +143,105 @@ describe('energie-eau-card tariff ring', () => {
     el.remove();
   });
 });
+
+describe('energie-eau-card and the Energy date selector', () => {
+  const DAY = 86_400_000;
+  const hour = 3_600_000;
+
+  function selector(start: number, end?: number) {
+    const subs: ((d: unknown) => void)[] = [];
+    const c = {
+      start: new Date(start),
+      end: end === undefined ? undefined : new Date(end),
+      subscribe(cb: (d: unknown) => void) {
+        subs.push(cb);
+        return () => subs.splice(subs.indexOf(cb), 1);
+      },
+      setPeriod(s: number, e?: number) {
+        c.start = new Date(s);
+        c.end = e === undefined ? undefined : new Date(e);
+        subs.forEach((cb) => cb({}));
+      },
+      subs,
+    };
+    return c;
+  }
+
+  async function mountWith(collection: ReturnType<typeof selector>, config: unknown = baseConfig) {
+    const calls: Record<string, unknown>[] = [];
+    const hass = sampleHass();
+    hass.panelUrl = 'maison';
+    hass.connection = { _energy_maison: collection };
+    hass.callWS = (async (msg: Record<string, unknown>) => {
+      calls.push(msg);
+      const t0 = Date.parse(msg.start_time as string) + hour;
+      return {
+        'sensor.grid_energy_offpeak': [
+          { start: t0 - hour, end: t0, change: 0, state: 10 },
+          { start: t0, end: t0 + hour, change: 4, state: 14 },
+        ],
+        'sensor.a_energy': [
+          { start: t0 - hour, end: t0, change: 0, state: 0 },
+          { start: t0, end: t0 + hour, change: 1, state: 1 },
+        ],
+        'sensor.fossil': [{ start: t0, end: t0 + hour, mean: 50 }],
+      };
+    }) as HomeAssistant['callWS'];
+    const el = document.createElement('energie-eau-card') as EnergieEauCard;
+    el.setConfig(config as never);
+    el.hass = hass;
+    document.body.appendChild(el);
+    await new Promise((r) => setTimeout(r, 0));
+    await el.updateComplete;
+    return { el, calls };
+  }
+
+  const text = (el: EnergieEauCard) => el.shadowRoot!.textContent!.replace(/\s+/g, ' ');
+  const midnight = () => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    return d.getTime();
+  };
+
+  it('follows a past period: no instantaneous value, no dot, period in the header', async () => {
+    const start = midnight() - 3 * DAY;
+    const end = midnight() - 1;
+    const { el, calls } = await mountWith(selector(start, end));
+    expect(calls).toHaveLength(1);
+    expect(Date.parse(calls[0].start_time as string)).toBe(start - hour);
+    expect(Date.parse(calls[0].end_time as string)).toBe(end);
+    const s = text(el);
+    expect(s).not.toContain("Aujourd'hui");
+    expect(s).not.toMatch(/\d W|kW\b|L\/min/);
+    expect(s).toContain('4,0 kWh'); // grid over the period
+    expect(s).toContain('dont 2,0 kWh');
+    expect(el.shadowRoot!.querySelectorAll('circle.dot')).toHaveLength(0);
+    expect(el.shadowRoot!.querySelectorAll('path.flow.active').length).toBeGreaterThan(0);
+    el.remove();
+  });
+
+  it('shows instantaneous values again when the selector comes back to today', async () => {
+    const sel = selector(midnight() - DAY, midnight() - 1);
+    const { el, calls } = await mountWith(sel);
+    expect(text(el)).toContain('Hier');
+    sel.setPeriod(midnight(), midnight() + DAY - 1);
+    await new Promise((r) => setTimeout(r, 0));
+    await el.updateComplete;
+    expect(calls).toHaveLength(2);
+    expect(calls[1].end_time).toBeUndefined();
+    expect(text(el)).toContain("Aujourd'hui");
+    expect(text(el)).toContain('1,0 kW'); // grid power
+    expect(el.shadowRoot!.querySelectorAll('circle.dot').length).toBeGreaterThan(0);
+    el.remove();
+    expect(sel.subs).toHaveLength(0);
+  });
+
+  it('stays on today with period: today', async () => {
+    const sel = selector(midnight() - 3 * DAY, midnight() - 1);
+    const { el, calls } = await mountWith(sel, { ...baseConfig, period: 'today' });
+    expect(text(el)).toContain("Aujourd'hui");
+    expect(calls[0].end_time).toBeUndefined();
+    expect(sel.subs).toHaveLength(0);
+    el.remove();
+  });
+});

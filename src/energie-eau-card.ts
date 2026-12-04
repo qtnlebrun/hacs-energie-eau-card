@@ -7,7 +7,17 @@ import { arc, CARD_HEIGHT, computeLayout, RING_GAP, RING_STEP, ringLengths, type
 import { locale, strings } from './localize';
 import { computePeriod, statisticIds, type StatsResult } from './data/compute';
 import { fetchStatistics } from './data/statistics';
-import { hourStart, startOfDay } from './data/time';
+import { hourStart } from './data/time';
+import {
+  collectionWindow,
+  dayTimeZone,
+  findEnergyCollection,
+  isLive,
+  periodLabel,
+  todayWindow,
+  type EnergyCollectionLike,
+  type PeriodWindow,
+} from './data/period';
 import { buildModel, type MixKind, type ViewModel } from './model';
 import { styles } from './styles';
 import './editor/editor';
@@ -47,10 +57,14 @@ export class EnergieEauCard extends LitElement {
   private _watched: string[] = [];
   private _resize?: ResizeObserver;
   @state() private _stats?: StatsResult;
-  private _statsStart = 0; // period start the statistics belong to
+  private _statsWindow?: PeriodWindow; // period the statistics belong to
   private _fetchedHour = 0; // hour of the last fetch
   private _fetching = false;
   private _timer?: ReturnType<typeof setInterval>;
+  /** Energy date selector followed (period: auto), and its period. */
+  private _collection?: EnergyCollectionLike;
+  private _unsubCollection?: () => void;
+  @state() private _selection?: PeriodWindow;
 
   set hass(hass: HomeAssistant) {
     const old = this._hass;
@@ -70,6 +84,7 @@ export class EnergieEauCard extends LitElement {
     this._watched = watchedEntities(this._config);
     this._stats = undefined;
     this._fetchedHour = 0;
+    this._detachCollection();
     this._maybeRefresh();
   }
 
@@ -101,7 +116,10 @@ export class EnergieEauCard extends LitElement {
       });
       this._resize.observe(this);
     }
-    this._timer = setInterval(() => this._refresh(), REFRESH_MS);
+    this._timer = setInterval(() => {
+      // A past period does not change: no need to ask again.
+      if (!this._statsWindow || isLive(this._statsWindow)) void this._refresh();
+    }, REFRESH_MS);
     this._maybeRefresh();
   }
 
@@ -111,19 +129,54 @@ export class EnergieEauCard extends LitElement {
     this._resize = undefined;
     if (this._timer) clearInterval(this._timer);
     this._timer = undefined;
+    this._detachCollection();
   }
 
-  private _periodStart(now = Date.now()): number {
-    const h = this._hass;
-    const tz = h?.locale?.time_zone === 'local' ? undefined : h?.config?.time_zone;
-    return startOfDay(now, tz);
+  /**
+   * period: auto follows the Energy date selector of the dashboard. The selector
+   * may be created after this card, so it is looked up again on each update
+   * until found.
+   */
+  private _attachCollection(): void {
+    if (this._collection || !this._hass || this._config?.period !== 'auto') return;
+    const c = findEnergyCollection(this._hass, this._config.collection_key);
+    if (!c?.subscribe) return;
+    this._collection = c;
+    this._selection = collectionWindow(c);
+    try {
+      this._unsubCollection = c.subscribe(() => {
+        const w = collectionWindow(c);
+        if (w?.start !== this._selection?.start || w?.end !== this._selection?.end) {
+          this._selection = w;
+          this._maybeRefresh();
+        }
+      });
+    } catch (err) {
+      console.warn('energie-eau-card: energy date selector unavailable', err);
+    }
   }
 
-  /** Fetches on first data, at each new hour and at midnight; the timer covers the rest. */
+  private _detachCollection(): void {
+    this._unsubCollection?.();
+    this._unsubCollection = undefined;
+    this._collection = undefined;
+    this._selection = undefined;
+  }
+
+  /** The period shown: the selector's when followed, else today. */
+  private _window(now = Date.now()): PeriodWindow {
+    return this._selection ?? todayWindow(this._hass, now);
+  }
+
+  /** Fetches on first data, when the period changes and at each new hour while it is live. */
   private _maybeRefresh(): void {
     if (!this.isConnected || !this._hass || !this._config) return;
+    this._attachCollection();
     const now = Date.now();
-    if (!this._stats || hourStart(now) !== this._fetchedHour || this._periodStart(now) !== this._statsStart) {
+    const w = this._window(now);
+    const prev = this._statsWindow;
+    const changed = !prev || prev.start !== w.start || prev.end !== w.end;
+    if (!this._stats || changed || (isLive(w, now) && hourStart(now) !== this._fetchedHour)) {
       void this._refresh();
     }
   }
@@ -134,19 +187,22 @@ export class EnergieEauCard extends LitElement {
     if (!hass || !config || this._fetching || !this.isConnected) return;
     this._fetching = true;
     const now = Date.now();
-    const start = this._periodStart(now);
+    const w = this._window(now);
     this._fetchedHour = hourStart(now);
     try {
-      const stats = await fetchStatistics(hass, statisticIds(config), start);
+      const stats = await fetchStatistics(hass, statisticIds(config), w.start, isLive(w, now) ? undefined : w.end);
       if (config === this._config) {
         this._stats = stats;
-        this._statsStart = start;
+        this._statsWindow = w;
       }
     } catch (err) {
       console.warn('energie-eau-card: statistics unavailable', err);
     } finally {
       this._fetching = false;
     }
+    // The period changed while the request was running: fetch the new one.
+    const cur = this._window();
+    if (config === this._config && (cur.start !== w.start || cur.end !== w.end)) void this._refresh();
   }
 
   protected firstUpdated(_changed: PropertyValues): void {
@@ -162,10 +218,13 @@ export class EnergieEauCard extends LitElement {
     if (!this._config || !this._hass) return nothing;
     const t = strings(this._hass);
     const lang = locale(this._hass);
-    const period = this._stats
-      ? computePeriod(this._hass, this._config, this._stats, this._statsStart)
-      : undefined;
-    const vm = buildModel(this._hass, this._config, period);
+    const w = this._window();
+    const live = isLive(w);
+    const sw = this._statsWindow;
+    // Statistics of another period are not shown (the new ones are on their way).
+    const fresh = this._stats && sw && sw.start === w.start && sw.end === w.end;
+    const period = fresh ? computePeriod(this._hass, this._config, this._stats!, w.start, live) : undefined;
+    const vm = buildModel(this._hass, this._config, period, live);
     const L = computeLayout(this._width || 500, this._height, {
       gridRings: gridRings(vm),
       homeRings: vm.home.mix.length ? 1 : 0,
@@ -176,7 +235,12 @@ export class EnergieEauCard extends LitElement {
         <div class="canvas ${L.narrow ? 'narrow' : ''}">
           ${this._renderFlows(vm, L)}
           <div class="header">
-            ${this._config.title ? html`<span class="title">${this._config.title}</span> · ` : nothing}${t.today}
+            ${this._config.title ? html`<span class="title">${this._config.title}</span> · ` : nothing}${periodLabel(
+              w,
+              lang,
+              t,
+              dayTimeZone(this._hass),
+            )}
           </div>
           ${this._renderNodes(vm, L, lang, t)}
         </div>
@@ -185,7 +249,9 @@ export class EnergieEauCard extends LitElement {
   }
 
   private _renderFlows(vm: ViewModel, L: Layout): TemplateResult {
-    const animate = this._config?.animation !== false;
+    // Out of the present: flows coloured where there was consumption, no dots.
+    const animate = this._config?.animation !== false && vm.live;
+    const v = (power: number | null, energy: number | null) => (vm.live ? power : energy);
     const maxPower = Math.max(
       1,
       vm.grid.power ?? 0,
@@ -248,10 +314,10 @@ export class EnergieEauCard extends LitElement {
     const low = vm.grid.lowCarbonShare;
 
     return html`<svg class="flows" viewBox="0 0 ${L.width} ${L.height}" aria-hidden="true">
-      ${vm.solar ? flow(L.paths.solar, 'var(--eec-solar)', vm.solar.power) : nothing}
-      ${flow(L.paths.grid, 'var(--eec-grid)', vm.grid.power)}
-      ${flow(L.paths.water, 'var(--eec-water)', vm.water.flow, false, WATER_FLOW_MAX)}
-      ${vm.devices.map((d, i) => flow(L.paths.devices[i], 'var(--eec-device)', d.power, d.other))}
+      ${vm.solar ? flow(L.paths.solar, 'var(--eec-solar)', v(vm.solar.power, vm.solar.energy)) : nothing}
+      ${flow(L.paths.grid, 'var(--eec-grid)', v(vm.grid.power, vm.grid.energy))}
+      ${flow(L.paths.water, 'var(--eec-water)', v(vm.water.flow, vm.water.volume), false, WATER_FLOW_MAX)}
+      ${vm.devices.map((d, i) => flow(L.paths.devices[i], 'var(--eec-device)', v(d.power, d.energy), d.other))}
       ${low !== null && low > 0
         ? ring(L.grid.x, L.grid.y, RR, [{ color: 'var(--eec-low-carbon)', start: 0, share: low }], true)
         : nothing}
@@ -279,10 +345,13 @@ export class EnergieEauCard extends LitElement {
         title=${tooltip}
         @click=${() => this._moreInfo(entity)}
       >
-        <ha-icon .icon=${icon}></ha-icon><b>${big}</b><small>${small}</small>
+        <ha-icon .icon=${icon}></ha-icon><b>${big}</b>${small ? html`<small>${small}</small>` : nothing}
       </button>
     `;
 
+    // Out of the present the circles show the period's energy alone.
+    const pe = (power: number | null, energy: number | null): [string, string] =>
+      vm.live ? [formatPower(lang, power), formatEnergy(lang, energy)] : [formatEnergy(lang, energy), ''];
     const g = vm.grid;
     const lowLine =
       g.lowCarbonShare === null
@@ -308,7 +377,7 @@ export class EnergieEauCard extends LitElement {
     const devices = vm.devices.map((d, i) => {
       const p = L.devices[i];
       const name = d.other ? t.others : d.name;
-      const detail = `${formatPower(lang, d.power)} · ${formatEnergy(lang, d.energy)}`;
+      const detail = vm.live ? `${formatPower(lang, d.power)} · ${formatEnergy(lang, d.energy)}` : formatEnergy(lang, d.energy);
       return html`
         <button
           class="node small ${d.other ? 'dashed' : ''}"
@@ -326,14 +395,13 @@ export class EnergieEauCard extends LitElement {
 
     return html`
       ${vm.solar
-        ? node(L.solar, 'var(--eec-solar)', ICONS.solar, formatPower(lang, vm.solar.power), formatEnergy(lang, vm.solar.energy), t.solar, vm.solar.entity)
+        ? node(L.solar, 'var(--eec-solar)', ICONS.solar, ...pe(vm.solar.power, vm.solar.energy), t.solar, vm.solar.entity)
         : nothing}
       ${node(
         L.grid,
         'var(--eec-grid)',
         ICONS.grid,
-        formatPower(lang, g.power),
-        formatEnergy(lang, g.energy),
+        ...pe(g.power, g.energy),
         t.grid,
         g.entity,
         gridRings(vm),
@@ -342,8 +410,17 @@ export class EnergieEauCard extends LitElement {
           : t.grid,
       )}
       ${lowLine}
-      ${node(L.water, 'var(--eec-water)', ICONS.water, formatFlow(lang, vm.water.flow), formatVolume(lang, vm.water.volume, vm.water.unit), t.water, vm.water.entity)}
-      ${node(L.home, 'var(--eec-home)', ICONS.home, formatPower(lang, vm.home.power), formatEnergy(lang, vm.home.energy), t.home, g.entity)}
+      ${node(
+        L.water,
+        'var(--eec-water)',
+        ICONS.water,
+        ...((vm.live
+          ? [formatFlow(lang, vm.water.flow), formatVolume(lang, vm.water.volume, vm.water.unit)]
+          : [formatVolume(lang, vm.water.volume, vm.water.unit), '']) as [string, string]),
+        t.water,
+        vm.water.entity,
+      )}
+      ${node(L.home, 'var(--eec-home)', ICONS.home, ...pe(vm.home.power, vm.home.energy), t.home, g.entity)}
       ${mix} ${devices}
     `;
   }

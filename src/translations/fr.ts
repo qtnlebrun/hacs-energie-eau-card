@@ -2,6 +2,7 @@ export const fr = {
   name: 'Carte Énergie & Eau',
   description: "Flux d'énergie (réseau, solaire, part bas carbone), eau et principaux appareils.",
   today: "Aujourd'hui",
+  yesterday: 'Hier',
   solar: 'Solaire',
   grid: 'Réseau',
   water: 'Eau',

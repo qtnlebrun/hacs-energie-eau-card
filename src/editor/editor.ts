@@ -35,7 +35,7 @@ export function mainSchema(L: Record<string, string>): Schema[] {
           type: 'grid',
           name: '',
           schema: [
-            select('period', [['today', L.opt_today], ['energy_date_selection', L.opt_energy_date_selection]]),
+            select('period', [['auto', L.opt_auto], ['today', L.opt_today]]),
             select('devices_sort', [['energy', L.opt_sort_energy], ['power', L.opt_sort_power]]),
           ],
         },
@@ -127,7 +127,7 @@ export function formToConfig(old: Cfg, data: Record<string, unknown>): Cfg {
 export function configToForm(c: Cfg): Record<string, unknown> {
   return {
     ...c,
-    period: c.period ?? 'today',
+    period: c.period === 'today' ? 'today' : 'auto',
     devices_sort: c.devices_sort ?? 'energy',
     animation: c.animation !== false,
     grid: { power: c.grid?.power, energy: ids(c.grid?.energy) },

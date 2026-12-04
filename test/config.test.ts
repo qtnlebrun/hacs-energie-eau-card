@@ -11,7 +11,7 @@ const without = (key: string) => {
 describe('normalizeConfig', () => {
   it('applies defaults', () => {
     const c = normalizeConfig(baseConfig);
-    expect(c.period).toBe('today');
+    expect(c.period).toBe('auto');
     expect(c.devices_sort).toBe('energy');
     expect(c.animation).toBe(true);
     expect(c.grid.energyList).toHaveLength(2);
