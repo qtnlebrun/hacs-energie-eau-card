@@ -55,3 +55,48 @@ export const scenarios = {
   sunny: { hass: { language: 'fr', states: withIds(sunny) } },
   nosolar: { config: noSolarConfig, hass: { language: 'fr', states: withIds(night) } },
 };
+
+// Fictional hourly statistics since midnight, served as recorder/statistics_during_period would.
+const HOUR = 3_600_000;
+function fakeStats(states) {
+  const t0 = new Date().setHours(0, 0, 0, 0);
+  const hours = Math.floor((Date.now() - t0) / HOUR);
+  const counter = (perHour, base = 1000) => {
+    const rows = [{ start: t0 - HOUR, end: t0, change: 0, state: base }];
+    let s = base;
+    for (let i = 0; i < hours; i++) {
+      s += perHour(i);
+      rows.push({ start: t0 + i * HOUR, end: t0 + (i + 1) * HOUR, change: perHour(i), state: s });
+    }
+    return rows;
+  };
+  const night = (i) => (i < 7 ? 1 : 0.4);
+  const out = {
+    'sensor.grid_energy_offpeak': counter((i) => (i < 6 ? night(i) : 0)),
+    'sensor.grid_energy_peak': counter((i) => (i >= 6 ? 0.6 : 0)),
+    'sensor.solar_energy': counter((i) => (i >= 9 && i < 17 ? 0.8 : 0)),
+    'sensor.grid_fossil_fuel_percentage': Array.from({ length: hours }, (_, i) => ({
+      start: t0 + i * HOUR, end: t0 + (i + 1) * HOUR, mean: 10 + (i % 8),
+    })),
+    'sensor.water_volume': counter((i) => (i === 7 ? 60 : i > 7 ? 5 : 0), 0),
+    'sensor.ev_charger_energy': counter((i) => (i < 4 ? 2.5 : 0)),
+    'sensor.water_heater_energy': counter((i) => (i >= 2 && i < 4 ? 1.1 : 0)),
+    'sensor.heat_pump_energy': counter(() => 0.15),
+    'sensor.fridge_energy': counter(() => 0.05),
+    'sensor.office_energy': counter((i) => (i >= 8 ? 0.09 : 0.01)),
+    'sensor.lights_energy': counter((i) => (i >= 18 || i < 1 ? 0.2 : 0.02)),
+  };
+  // Current counter states = last statistic (the hour in progress adds nothing here).
+  for (const [id, rows] of Object.entries(out)) {
+    const last = rows[rows.length - 1];
+    if (last && 'state' in last) {
+      states[id] = { entity_id: id, state: String(last.state), attributes: { unit_of_measurement: id.includes('water') ? 'L' : 'kWh' } };
+    }
+  }
+  return out;
+}
+
+for (const s of Object.values(scenarios)) {
+  const stats = fakeStats(s.hass.states);
+  s.hass.callWS = async () => stats;
+}

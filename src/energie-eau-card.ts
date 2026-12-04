@@ -4,12 +4,16 @@ import { normalizeConfig, watchedEntities, type EnergieEauCardConfig, type Norma
 import { formatEnergy, formatFlow, formatPercent, formatPower, formatVolume } from './format';
 import { arc, CARD_HEIGHT, computeLayout, type Layout } from './layout';
 import { locale, strings } from './localize';
+import { computePeriod, statisticIds, type StatsResult } from './data/compute';
+import { fetchStatistics } from './data/statistics';
+import { hourStart, startOfDay } from './data/time';
 import { buildModel, type MixKind, type ViewModel } from './model';
 import { styles } from './styles';
 import type { HomeAssistant, LovelaceGridOptions } from './types';
 
 export const CARD_TYPE = 'energie-eau-card';
 const VERSION = '0.1.0';
+const REFRESH_MS = 5 * 60_000;
 
 const ICONS = {
   solar: 'mdi:solar-power-variant',
@@ -35,6 +39,11 @@ export class EnergieEauCard extends LitElement {
   @state() private _height = CARD_HEIGHT;
   private _watched: string[] = [];
   private _resize?: ResizeObserver;
+  @state() private _stats?: StatsResult;
+  private _statsStart = 0; // period start the statistics belong to
+  private _fetchedHour = 0; // hour of the last fetch
+  private _fetching = false;
+  private _timer?: ReturnType<typeof setInterval>;
 
   set hass(hass: HomeAssistant) {
     const old = this._hass;
@@ -42,6 +51,7 @@ export class EnergieEauCard extends LitElement {
     if (!old || this._watched.some((id) => old.states[id] !== hass.states[id])) {
       this.requestUpdate('hass', old);
     }
+    this._maybeRefresh();
   }
 
   get hass(): HomeAssistant | undefined {
@@ -51,6 +61,9 @@ export class EnergieEauCard extends LitElement {
   setConfig(config: EnergieEauCardConfig): void {
     this._config = normalizeConfig(config);
     this._watched = watchedEntities(this._config);
+    this._stats = undefined;
+    this._fetchedHour = 0;
+    this._maybeRefresh();
   }
 
   getCardSize(): number {
@@ -73,12 +86,52 @@ export class EnergieEauCard extends LitElement {
       });
       this._resize.observe(this);
     }
+    this._timer = setInterval(() => this._refresh(), REFRESH_MS);
+    this._maybeRefresh();
   }
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
     this._resize?.disconnect();
     this._resize = undefined;
+    if (this._timer) clearInterval(this._timer);
+    this._timer = undefined;
+  }
+
+  private _periodStart(now = Date.now()): number {
+    const h = this._hass;
+    const tz = h?.locale?.time_zone === 'local' ? undefined : h?.config?.time_zone;
+    return startOfDay(now, tz);
+  }
+
+  /** Fetches on first data, at each new hour and at midnight; the timer covers the rest. */
+  private _maybeRefresh(): void {
+    if (!this.isConnected || !this._hass || !this._config) return;
+    const now = Date.now();
+    if (!this._stats || hourStart(now) !== this._fetchedHour || this._periodStart(now) !== this._statsStart) {
+      void this._refresh();
+    }
+  }
+
+  private async _refresh(): Promise<void> {
+    const hass = this._hass;
+    const config = this._config;
+    if (!hass || !config || this._fetching || !this.isConnected) return;
+    this._fetching = true;
+    const now = Date.now();
+    const start = this._periodStart(now);
+    this._fetchedHour = hourStart(now);
+    try {
+      const stats = await fetchStatistics(hass, statisticIds(config), start);
+      if (config === this._config) {
+        this._stats = stats;
+        this._statsStart = start;
+      }
+    } catch (err) {
+      console.warn('energie-eau-card: statistics unavailable', err);
+    } finally {
+      this._fetching = false;
+    }
   }
 
   protected firstUpdated(_changed: PropertyValues): void {
@@ -94,7 +147,10 @@ export class EnergieEauCard extends LitElement {
     if (!this._config || !this._hass) return nothing;
     const t = strings(this._hass);
     const lang = locale(this._hass);
-    const vm = buildModel(this._hass, this._config, undefined);
+    const period = this._stats
+      ? computePeriod(this._hass, this._config, this._stats, this._statsStart)
+      : undefined;
+    const vm = buildModel(this._hass, this._config, period);
     const L = computeLayout(this._width || 500, this._height);
 
     return html`
@@ -171,10 +227,14 @@ export class EnergieEauCard extends LitElement {
     const lowLine =
       g.lowCarbonShare === null
         ? nothing
-        : html`<div class="low-carbon" style="left:${L.grid.x}px;top:${L.grid.y + L.R + 12}px">
+        : html`<div
+            class="low-carbon"
+            style="left:${L.grid.x}px;top:${L.grid.y + L.R + 12}px"
+            title=${g.lowCarbonEstimatedHours ? t.estimated_hours.replace('{n}', String(g.lowCarbonEstimatedHours)) : ''}
+          >
             ${t.of_which}
             ${g.lowCarbonEnergy !== null ? formatEnergy(lang, g.lowCarbonEnergy) : formatPower(lang, g.lowCarbonPower)}<br />${t.low_carbon}
-            (${formatPercent(lang, g.lowCarbonShare)})
+            (${formatPercent(lang, g.lowCarbonShare)})${g.lowCarbonEstimatedHours ? '*' : ''}
           </div>`;
 
     const mix = vm.home.mix.length

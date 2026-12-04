@@ -12,5 +12,6 @@ export const fr = {
   mix_solar: 'Solaire',
   mix_low_carbon: 'Réseau bas carbone',
   mix_fossil: 'Réseau fossile',
+  estimated_hours: '{n} h sans part fossile connue, comptée(s) avec la dernière valeur',
   others_hint: 'Consommation de la maison moins les 3 appareils affichés (autres appareils et conso non mesurée)',
 };

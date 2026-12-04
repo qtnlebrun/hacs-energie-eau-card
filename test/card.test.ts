@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import '../src/energie-eau-card';
 import type { EnergieEauCard } from '../src/energie-eau-card';
+import type { HomeAssistant } from '../src/types';
 import { baseConfig, sampleHass } from './fixtures';
 
 async function mount(config: unknown = baseConfig) {
@@ -48,5 +49,42 @@ describe('energie-eau-card', () => {
     el.addEventListener('hass-more-info', (ev) => (target = (ev as CustomEvent).detail.entityId));
     (el.shadowRoot!.querySelector('button.node') as HTMLButtonElement).click();
     expect(target).toBe('sensor.solar_power');
+  });
+});
+
+describe('energie-eau-card with statistics', () => {
+  it('asks the recorder once and shows the period values', async () => {
+    const hour = 3_600_000;
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const t0 = start.getTime();
+    const calls: Record<string, unknown>[] = [];
+    const hass = sampleHass();
+    hass.states['sensor.grid_energy_offpeak'] = { entity_id: 'sensor.grid_energy_offpeak', state: '12', attributes: { unit_of_measurement: 'kWh' } };
+    hass.callWS = (async (msg: Record<string, unknown>) => {
+      calls.push(msg);
+      return {
+        'sensor.grid_energy_offpeak': [
+          { start: t0 - hour, end: t0, change: 0, state: 10 },
+          { start: t0, end: t0 + hour, change: 2, state: 12 },
+        ],
+        'sensor.fossil': [{ start: t0, end: t0 + hour, mean: 25 }],
+      };
+    }) as HomeAssistant['callWS'];
+
+    const el = document.createElement('energie-eau-card') as EnergieEauCard;
+    el.setConfig(baseConfig as never);
+    el.hass = hass;
+    document.body.appendChild(el);
+    await new Promise((r) => setTimeout(r, 0));
+    await el.updateComplete;
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ type: 'recorder/statistics_during_period', period: 'hour' });
+    expect(calls[0].statistic_ids).toContain('sensor.fossil');
+    const text = el.shadowRoot!.textContent!.replace(/\s+/g, ' ');
+    expect(text).toContain('2,0 kWh'); // grid over the period
+    expect(text).toContain('dont 1,5 kWh'); // 2 kWh × (1 − 25 %)
+    el.remove();
   });
 });
