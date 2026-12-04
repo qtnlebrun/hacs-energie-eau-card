@@ -63,7 +63,8 @@ export interface ViewModel {
   live: boolean;
 }
 
-const TOP_DEVICES = 3;
+/** Devices shown by name at the default height (then « Autres »). */
+export const TOP_DEVICES = 3;
 
 /**
  * `live` = the period contains the present. Otherwise no instantaneous value is
@@ -74,6 +75,7 @@ export function buildModel(
   config: NormalizedConfig,
   period?: PeriodValues,
   live = true,
+  topCount = TOP_DEVICES,
 ): ViewModel {
   const s = (id?: string) => stateOf(hass, id);
   const watts = (id?: string) => (id && live ? toWatts(s(id)) : null);
@@ -125,7 +127,7 @@ export function buildModel(
       energy: period?.deviceEnergy[i] ?? null,
     };
   });
-  const devices = topDevices(all, live ? config.devices_sort : 'energy', homePower, homeEnergy);
+  const devices = topDevices(all, live ? config.devices_sort : 'energy', homePower, homeEnergy, topCount);
 
   return {
     solar,
@@ -172,6 +174,7 @@ export function topDevices(
   sort: 'energy' | 'power',
   homePower: number | null,
   homeEnergy: number | null,
+  topCount = TOP_DEVICES,
 ): DeviceView[] {
   const useEnergy = sort === 'energy' && all.some((d) => d.energy !== null);
   const key = (d: DeviceView) => (useEnergy ? d.energy : d.power) ?? -1;
@@ -180,8 +183,8 @@ export function topDevices(
     .map((d, i) => ({ d, i }))
     .sort((a, b) => key(b.d) - key(a.d) || tie(b.d) - tie(a.d) || a.i - b.i)
     .map((x) => x.d);
-  const top = sorted.slice(0, TOP_DEVICES);
-  if (all.length <= TOP_DEVICES && homePower === null && homeEnergy === null) return top;
+  const top = sorted.slice(0, topCount);
+  if (all.length <= topCount && homePower === null && homeEnergy === null) return top;
   const rest = (total: number | null, pick: (d: DeviceView) => number | null) =>
     total === null ? null : Math.max(0, total - top.reduce((a, d) => a + (pick(d) ?? 0), 0));
   return [

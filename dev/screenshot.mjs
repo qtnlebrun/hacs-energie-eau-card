@@ -27,14 +27,15 @@ const shots = [
   ['real', 720, false], ['sunny', 720, false], ['nosolar', 720, false],
   ['sunny', 720, true], ['real', 380, false], ['sunny', 540, true],
   ['week', 720, false], ['week', 720, true], ['week', 380, false],
+  ['sunny', 720, false, 440], ['sunny', 720, false, 568], ['real', 380, false, 568],
 ];
-for (const [s, w, dark] of shots) {
-  const page = await browser.newPage({ viewport: { width: w + 48, height: 440 }, deviceScaleFactor: 2 });
+for (const [s, w, dark, h = 376] of shots) {
+  const page = await browser.newPage({ viewport: { width: w + 48, height: h + 80 }, deviceScaleFactor: 2 });
   page.on('console', (m) => m.type() === 'error' && console.error(s, m.text()));
   page.on('pageerror', (e) => console.error(s, e.message));
-  await page.goto(`http://localhost:${port}/dev/index.html?s=${s}&w=${w}${dark ? '&dark=1' : ''}`);
+  await page.goto(`http://localhost:${port}/dev/index.html?s=${s}&w=${w}&h=${h}${dark ? '&dark=1' : ''}`);
   await page.waitForTimeout(400);
-  const file = join(out, `${s}-${w}${dark ? '-dark' : ''}.png`);
+  const file = join(out, `${s}-${w}${h !== 376 ? `x${h}` : ''}${dark ? '-dark' : ''}.png`);
   await page.locator('#wrap').screenshot({ path: file });
   console.log(file);
   await page.close();

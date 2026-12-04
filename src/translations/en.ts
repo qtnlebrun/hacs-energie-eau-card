@@ -16,5 +16,5 @@ export const en: typeof fr = {
   mix_low_carbon: 'Low-carbon grid',
   mix_fossil: 'Fossil grid',
   estimated_hours: '{n} h without a known fossil share, counted with the last value',
-  others_hint: 'Home consumption minus the 3 devices shown (other devices and unmeasured use)',
+  others_hint: 'Home consumption minus the {n} devices shown (other devices and unmeasured use)',
 };

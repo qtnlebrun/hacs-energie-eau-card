@@ -7,7 +7,7 @@ Carte Lovelace pour Home Assistant qui montre, dans le style de la carte officie
 - l'**eau** : débit instantané et volume de la période ;
 - les **3 plus gros consommateurs** parmi autant d'appareils que vous voulez, puis un cercle **« Autres »** = maison − ces 3 appareils.
 
-Elle occupe 12 colonnes × 6 lignes d'une vue Sections.
+Elle occupe 12 colonnes × 6 lignes d'une vue Sections (taille recommandée). Elle se redimensionne : de 9 à 12 colonnes en largeur, et de 6 à 12 lignes en hauteur, chaque ligne en plus affichant un appareil de plus avant « Autres ». Les colonnes de gauche et du milieu gardent leur place en haut de la carte.
 
 > 🧪 **Version bêta** (v0.1.0-beta.1). Retours bienvenus dans les [issues](https://github.com/qtnlebrun/hacs-energie-eau-card/issues), en particulier : écart entre les cumuls de la carte et ceux du tableau Énergie, et suivi du sélecteur de dates.
 

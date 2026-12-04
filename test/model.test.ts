@@ -95,3 +95,10 @@ describe('buildModel out of the present', () => {
     expect(vm.home.mixBasis).toBe('energy');
   });
 });
+
+describe('topDevices on a taller card', () => {
+  it('shows more devices by name before « Autres »', () => {
+    const vm = buildModel(sampleHass(), normalizeConfig({ ...baseConfig, devices_sort: 'power' }), undefined, true, 4);
+    expect(vm.devices.map((d) => (d.other ? 'Autres' : d.name))).toEqual(['B', 'D', 'A', 'C', 'Autres']);
+  });
+});

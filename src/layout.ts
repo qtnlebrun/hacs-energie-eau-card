@@ -1,6 +1,18 @@
 /** Geometry of the card for a given width (pixels). Pure, so it can be unit-tested. */
 
 export const CARD_HEIGHT = 376; // 6 rows × 56 px + 5 gaps × 8 px
+/** One more row of a Sections view: 56 px + 8 px gap. */
+export const ROW_STEP = 64;
+export const MIN_ROWS = 6;
+export const MAX_ROWS = 12;
+/** Device circles at the default height: the top 3 and « Autres ». */
+const BASE_SLOTS = 4;
+
+/** Device circles that fit the height: 4 at 6 rows, one more for each extra row. */
+export function deviceSlots(height: number): number {
+  const extra = Math.round((height - CARD_HEIGHT) / ROW_STEP);
+  return BASE_SLOTS + Math.min(MAX_ROWS - MIN_ROWS, Math.max(0, extra));
+}
 
 export interface Point {
   x: number;
@@ -17,7 +29,7 @@ export interface Layout {
   grid: Point;
   water: Point;
   home: Point;
-  devices: Point[]; // 4 slots
+  devices: Point[]; // one per slot, see deviceSlots()
   busX: number; // vertical line feeding the devices
   labelMax: number; // max width of a device label
   paths: {
@@ -54,10 +66,15 @@ export function computeLayout(width: number, height = CARD_HEIGHT, opts: LayoutO
   const c1 = W * (narrow ? 0.15 : 0.17);
   const c2 = W * (narrow ? 0.43 : 0.45);
   const dx = W * (narrow ? 0.64 : 0.68);
-  const scaleY = height / CARD_HEIGHT;
-  const ty = 112 * scaleY;
-  const my = 282 * scaleY;
-  const dys = [62, 148, 234, 320].map((y) => y * scaleY);
+  // The solar/grid and water/house columns keep their place from the top whatever
+  // the height; a taller card only adds device circles on the right.
+  const ty = 112;
+  const my = 282;
+  const slots = deviceSlots(height);
+  const firstY = 62;
+  const lastY = Math.max(CARD_HEIGHT, height) - 56;
+  const step = (lastY - firstY) / (slots - 1);
+  const dys = Array.from({ length: slots }, (_, i) => firstY + i * step);
   const gOut = flowRadius(R, opts.gridRings ?? 1);
   const hOut = flowRadius(R, opts.homeRings ?? 1);
   const busX = (c2 + hOut + dx - r) / 2;

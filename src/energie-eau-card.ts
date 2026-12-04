@@ -3,7 +3,7 @@ import { state } from 'lit/decorators.js';
 import { normalizeConfig, watchedEntities, type EnergieEauCardConfig, type NormalizedConfig } from './config';
 import { formatEnergy, formatFlow, formatPercent, formatPower, formatVolume } from './format';
 import { dotDuration, WATER_FLOW_MAX } from './animation';
-import { arc, CARD_HEIGHT, computeLayout, RING_GAP, RING_STEP, ringLengths, type Layout } from './layout';
+import { arc, CARD_HEIGHT, computeLayout, deviceSlots, MAX_ROWS, MIN_ROWS, RING_GAP, RING_STEP, ringLengths, type Layout } from './layout';
 import { locale, strings } from './localize';
 import { computePeriod, statisticIds, type StatsResult } from './data/compute';
 import { fetchStatistics } from './data/statistics';
@@ -25,7 +25,7 @@ import { getStubConfig } from './editor/stub';
 import type { HomeAssistant, LovelaceGridOptions } from './types';
 
 export const CARD_TYPE = 'energie-eau-card';
-const VERSION = '0.1.0-beta.1';
+const VERSION = '0.1.0-beta.2';
 const REFRESH_MS = 5 * 60_000;
 
 const ICONS = {
@@ -56,6 +56,7 @@ export class EnergieEauCard extends LitElement {
   @state() private _height = CARD_HEIGHT;
   private _watched: string[] = [];
   private _resize?: ResizeObserver;
+  private _observed?: Element;
   @state() private _stats?: StatsResult;
   private _statsWindow?: PeriodWindow; // period the statistics belong to
   private _fetchedHour = 0; // hour of the last fetch
@@ -101,20 +102,24 @@ export class EnergieEauCard extends LitElement {
   }
 
   getGridOptions(): LovelaceGridOptions {
-    return { rows: 6, min_rows: 6, max_rows: 6, columns: 12, min_columns: 9 };
+    // 12 columns recommended; each row above 6 shows one more device.
+    return { rows: MIN_ROWS, min_rows: MIN_ROWS, max_rows: MAX_ROWS, columns: 12, min_columns: 9 };
   }
 
   connectedCallback(): void {
     super.connectedCallback();
     if (typeof ResizeObserver !== 'undefined') {
+      // Measures the drawing area itself (inside the card's border), so the flows and
+      // rings drawn in the SVG line up with the circles placed in pixels.
       this._resize = new ResizeObserver((entries) => {
         const rect = entries[0]?.contentRect;
         if (rect && (Math.round(rect.width) !== this._width || Math.round(rect.height) !== this._height)) {
           this._width = Math.round(rect.width);
-          this._height = Math.max(CARD_HEIGHT, Math.round(rect.height)) || CARD_HEIGHT;
+          this._height = Math.round(rect.height) || CARD_HEIGHT;
         }
       });
-      this._resize.observe(this);
+      this._observed = undefined;
+      this._observeCanvas();
     }
     this._timer = setInterval(() => {
       // A past period does not change: no need to ask again.
@@ -209,6 +214,18 @@ export class EnergieEauCard extends LitElement {
     if (!this._width) this._width = this.clientWidth || 500;
   }
 
+  protected updated(_changed: PropertyValues): void {
+    this._observeCanvas();
+  }
+
+  private _observeCanvas(): void {
+    const canvas = this.renderRoot?.querySelector('.canvas');
+    if (!this._resize || !canvas || canvas === this._observed) return;
+    if (this._observed) this._resize.unobserve(this._observed);
+    this._resize.observe(canvas);
+    this._observed = canvas;
+  }
+
   private _moreInfo(entityId?: string): void {
     if (!entityId) return;
     this.dispatchEvent(new CustomEvent('hass-more-info', { detail: { entityId }, bubbles: true, composed: true }));
@@ -224,7 +241,7 @@ export class EnergieEauCard extends LitElement {
     // Statistics of another period are not shown (the new ones are on their way).
     const fresh = this._stats && sw && sw.start === w.start && sw.end === w.end;
     const period = fresh ? computePeriod(this._hass, this._config, this._stats!, w.start, live) : undefined;
-    const vm = buildModel(this._hass, this._config, period, live);
+    const vm = buildModel(this._hass, this._config, period, live, deviceSlots(this._height) - 1);
     const L = computeLayout(this._width || 500, this._height, {
       gridRings: gridRings(vm),
       homeRings: vm.home.mix.length ? 1 : 0,
@@ -313,7 +330,15 @@ export class EnergieEauCard extends LitElement {
     });
     const low = vm.grid.lowCarbonShare;
 
-    return html`<svg class="flows" viewBox="0 0 ${L.width} ${L.height}" aria-hidden="true">
+    // Drawn at 1:1 scale (no viewBox stretching), in the same pixels as the circles.
+    return html`<svg
+      class="flows"
+      width=${L.width}
+      height=${L.height}
+      viewBox="0 0 ${L.width} ${L.height}"
+      style="width:${L.width}px;height:${L.height}px"
+      aria-hidden="true"
+    >
       ${vm.solar ? flow(L.paths.solar, 'var(--eec-solar)', v(vm.solar.power, vm.solar.energy)) : nothing}
       ${flow(L.paths.grid, 'var(--eec-grid)', v(vm.grid.power, vm.grid.energy))}
       ${flow(L.paths.water, 'var(--eec-water)', v(vm.water.flow, vm.water.volume), false, WATER_FLOW_MAX)}
@@ -382,12 +407,12 @@ export class EnergieEauCard extends LitElement {
         <button
           class="node small ${d.other ? 'dashed' : ''}"
           style="left:${p.x}px;top:${p.y}px;width:${L.r * 2}px;height:${L.r * 2}px;--c:var(--eec-device)"
-          title=${d.other ? t.others_hint : name}
+          title=${d.other ? t.others_hint.replace('{n}', String(vm.devices.length - 1)) : name}
           @click=${() => this._moreInfo(d.entity)}
         >
           <ha-icon .icon=${d.other ? ICONS.others : d.icon || ICONS.device}></ha-icon>
         </button>
-        <div class="dname" style="left:${p.x + L.r + 10}px;top:${p.y}px;max-width:${L.labelMax}px" title=${d.other ? t.others_hint : name}>
+        <div class="dname" style="left:${p.x + L.r + 10}px;top:${p.y}px;max-width:${L.labelMax}px" title=${d.other ? t.others_hint.replace('{n}', String(vm.devices.length - 1)) : name}>
           ${name}<span>${detail}</span>
         </div>
       `;
