@@ -56,6 +56,7 @@ export class EnergieEauCard extends LitElement {
   @state() private _height = CARD_HEIGHT;
   private _watched: string[] = [];
   private _resize?: ResizeObserver;
+  private _observed?: Element;
   @state() private _stats?: StatsResult;
   private _statsWindow?: PeriodWindow; // period the statistics belong to
   private _fetchedHour = 0; // hour of the last fetch
@@ -107,14 +108,17 @@ export class EnergieEauCard extends LitElement {
   connectedCallback(): void {
     super.connectedCallback();
     if (typeof ResizeObserver !== 'undefined') {
+      // Measures the drawing area itself (inside the card's border), so the flows and
+      // rings drawn in the SVG line up with the circles placed in pixels.
       this._resize = new ResizeObserver((entries) => {
         const rect = entries[0]?.contentRect;
         if (rect && (Math.round(rect.width) !== this._width || Math.round(rect.height) !== this._height)) {
           this._width = Math.round(rect.width);
-          this._height = Math.max(CARD_HEIGHT, Math.round(rect.height)) || CARD_HEIGHT;
+          this._height = Math.round(rect.height) || CARD_HEIGHT;
         }
       });
-      this._resize.observe(this);
+      this._observed = undefined;
+      this._observeCanvas();
     }
     this._timer = setInterval(() => {
       // A past period does not change: no need to ask again.
@@ -207,6 +211,18 @@ export class EnergieEauCard extends LitElement {
 
   protected firstUpdated(_changed: PropertyValues): void {
     if (!this._width) this._width = this.clientWidth || 500;
+  }
+
+  protected updated(_changed: PropertyValues): void {
+    this._observeCanvas();
+  }
+
+  private _observeCanvas(): void {
+    const canvas = this.renderRoot?.querySelector('.canvas');
+    if (!this._resize || !canvas || canvas === this._observed) return;
+    if (this._observed) this._resize.unobserve(this._observed);
+    this._resize.observe(canvas);
+    this._observed = canvas;
   }
 
   private _moreInfo(entityId?: string): void {
@@ -313,7 +329,15 @@ export class EnergieEauCard extends LitElement {
     });
     const low = vm.grid.lowCarbonShare;
 
-    return html`<svg class="flows" viewBox="0 0 ${L.width} ${L.height}" aria-hidden="true">
+    // Drawn at 1:1 scale (no viewBox stretching), in the same pixels as the circles.
+    return html`<svg
+      class="flows"
+      width=${L.width}
+      height=${L.height}
+      viewBox="0 0 ${L.width} ${L.height}"
+      style="width:${L.width}px;height:${L.height}px"
+      aria-hidden="true"
+    >
       ${vm.solar ? flow(L.paths.solar, 'var(--eec-solar)', v(vm.solar.power, vm.solar.energy)) : nothing}
       ${flow(L.paths.grid, 'var(--eec-grid)', v(vm.grid.power, vm.grid.energy))}
       ${flow(L.paths.water, 'var(--eec-water)', v(vm.water.flow, vm.water.volume), false, WATER_FLOW_MAX)}
