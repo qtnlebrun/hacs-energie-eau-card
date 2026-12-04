@@ -270,3 +270,26 @@ describe('energie-eau-card device colours', () => {
     el.remove();
   });
 });
+
+describe('energie-eau-card value order', () => {
+  const big = (el: EnergieEauCard) => [...el.shadowRoot!.querySelectorAll('button.node:not(.small) b')].map((b) => b.textContent);
+  const details = (el: EnergieEauCard) => [...el.shadowRoot!.querySelectorAll('.dname span')].map((s) => s.textContent);
+
+  it('puts power first when devices are ranked by power', async () => {
+    const el = await mount({ ...baseConfig, devices_sort: 'power' });
+    expect(big(el)).toContain('1,0 kW'); // grid power
+    expect(details(el)[0]).toMatch(/^700 W · /);
+    el.remove();
+  });
+
+  it('puts the period energy first when ranked by energy (default), power below', async () => {
+    const el = await mount();
+    expect(big(el)).not.toContain('1,0 kW');
+    const smalls = [...el.shadowRoot!.querySelectorAll('button.node:not(.small) small')].map((s) => s.textContent);
+    expect(smalls).toContain('1,0 kW');
+    expect(smalls).toContain('6,0 L/min');
+    expect(details(el)[0]).toMatch(/ · \d/);
+    expect(details(el)[0]).toMatch(/W$/);
+    el.remove();
+  });
+});

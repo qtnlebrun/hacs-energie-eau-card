@@ -63,6 +63,11 @@ export interface ViewModel {
   devices: DeviceView[];
   /** The period contains the present (instantaneous values shown). */
   live: boolean;
+  /**
+   * Which value is shown large: power when the devices are ranked by power over a
+   * live period, else the period's energy (power, when live, comes second).
+   */
+  powerFirst: boolean;
 }
 
 /** Devices shown by name at the default height (then « Autres »). */
@@ -149,6 +154,7 @@ export function buildModel(
     home: { power: homePower, energy: homeEnergy, mix, mixBasis: byEnergy ? 'energy' : 'power' },
     devices,
     live,
+    powerFirst: live && config.devices_sort === 'power',
   };
 }
 
