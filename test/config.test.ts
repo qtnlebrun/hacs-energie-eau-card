@@ -22,8 +22,17 @@ describe('normalizeConfig', () => {
     expect(c.grid.energyList).toEqual(['sensor.e']);
   });
 
-  it.each(['grid', 'low_carbon', 'water', 'devices'])('rejects a config without %s', (key) => {
+  it.each(['grid', 'low_carbon', 'water'])('rejects a config without %s', (key) => {
     expect(() => normalizeConfig(without(key))).toThrow(ConfigError);
+  });
+
+  it('follows the Energy dashboard devices without a devices list, else uses the list', () => {
+    expect(normalizeConfig(without('devices')).devices_source).toBe('energy');
+    expect(normalizeConfig(without('devices')).devices).toEqual([]);
+    expect(normalizeConfig(baseConfig).devices_source).toBe('list');
+    expect(normalizeConfig({ ...baseConfig, devices_source: 'energy' }).devices).toHaveLength(5);
+    expect(() => normalizeConfig({ ...baseConfig, devices: [] })).toThrow(/devices_source/);
+    expect(() => normalizeConfig({ ...baseConfig, devices_source: 'auto' })).toThrow(ConfigError);
   });
 
   it('makes solar optional', () => {

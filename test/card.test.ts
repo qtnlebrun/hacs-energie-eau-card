@@ -293,3 +293,38 @@ describe('energie-eau-card value order', () => {
     el.remove();
   });
 });
+
+describe('energie-eau-card following the Energy dashboard devices', () => {
+  it('shows the Energy devices and asks for their statistics, then follows a new one', async () => {
+    const { devices: _d, ...noDevices } = baseConfig;
+    let list = [{ stat_consumption: 'sensor.b_energy', stat_rate: 'sensor.b_power', name: 'Bee' }];
+    const asked: string[][] = [];
+    const hass = sampleHass();
+    hass.callWS = (async (msg: Record<string, unknown>) => {
+      if (msg.type === 'energy/get_prefs') return { device_consumption: list };
+      asked.push(msg.statistic_ids as string[]);
+      return {};
+    }) as HomeAssistant['callWS'];
+    const el = document.createElement('energie-eau-card') as EnergieEauCard;
+    el.setConfig(noDevices as never);
+    el.hass = hass;
+    document.body.appendChild(el);
+    await new Promise((r) => setTimeout(r, 0));
+    await el.updateComplete;
+    expect(asked[0]).toContain('sensor.b_energy');
+    expect(el.shadowRoot!.textContent).toContain('Bee');
+    expect(el.shadowRoot!.querySelectorAll('.node.small')).toHaveLength(2); // Bee + « Autres »
+
+    // A device added in the Energy dashboard shows up at the next reading of the preferences.
+    list = [...list, { stat_consumption: 'sensor.d_energy', stat_rate: 'sensor.d_power', name: 'Dee' }];
+    (el as unknown as { _prefsHour: number })._prefsHour = 0;
+    (el as unknown as { _fetchedHour: number })._fetchedHour = 0;
+    el.hass = { ...hass };
+    await new Promise((r) => setTimeout(r, 0));
+    await new Promise((r) => setTimeout(r, 0));
+    await el.updateComplete;
+    expect(el.shadowRoot!.textContent).toContain('Dee');
+    expect(asked[asked.length - 1]).toContain('sensor.d_energy');
+    el.remove();
+  });
+});

@@ -102,3 +102,14 @@ describe('topDevices on a taller card', () => {
     expect(vm.devices.map((d) => (d.other ? 'Autres' : d.name))).toEqual(['B', 'D', 'A', 'C', 'Autres']);
   });
 });
+
+describe('device icons', () => {
+  it('takes the icon chosen in the entity settings when the card sets none', async () => {
+    const { buildModel } = await import('../src/model');
+    const { normalizeConfig } = await import('../src/config');
+    const { baseConfig, sampleHass } = await import('./fixtures');
+    const hass = { ...sampleHass(), entities: { 'sensor.b_power': { icon: 'mdi:fridge' } } };
+    const vm = buildModel(hass, normalizeConfig(baseConfig), undefined, true, 5);
+    expect(vm.devices.find((d) => d.name === 'B')?.icon).toBe('mdi:fridge');
+  });
+});

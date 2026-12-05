@@ -23,6 +23,8 @@ export interface HomeAssistant {
   callWS?<T>(msg: Record<string, unknown>): Promise<T>;
   /** WebSocket connection; the frontend keeps the Energy date selector's collection on it. */
   connection?: unknown;
+  /** Entity registry entries the frontend keeps (icon chosen in the entity settings). */
+  entities?: Record<string, { icon?: string | null } | undefined>;
   /** Path of the current dashboard (e.g. "lovelace"). */
   panelUrl?: string;
 }
