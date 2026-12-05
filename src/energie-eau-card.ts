@@ -1,5 +1,6 @@
 import { LitElement, html, nothing, svg, type PropertyValues, type TemplateResult } from 'lit';
 import { state } from 'lit/decorators.js';
+import { withDevices } from './devices';
 import { normalizeConfig, watchedEntities, type EnergieEauCardConfig, type NormalizedConfig } from './config';
 import { formatEnergy, formatFlow, formatPercent, formatPower, formatVolume } from './format';
 import { dotDuration, WATER_FLOW_MAX } from './animation';
@@ -26,7 +27,7 @@ import { deviceColors } from './colors';
 import type { HomeAssistant, LovelaceGridOptions } from './types';
 
 export const CARD_TYPE = 'energie-eau-card';
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const REFRESH_MS = 5 * 60_000;
 
 const ICONS = {
@@ -57,6 +58,8 @@ export class EnergieEauCard extends LitElement {
 
   private _hass?: HomeAssistant;
   @state() private _config?: NormalizedConfig;
+  /** The configuration with the devices shown (from the Energy dashboard with devices_source: energy). */
+  private _effective?: NormalizedConfig;
   @state() private _width = 0;
   @state() private _height = CARD_HEIGHT;
   private _watched: string[] = [];
@@ -90,7 +93,8 @@ export class EnergieEauCard extends LitElement {
 
   setConfig(config: EnergieEauCardConfig): void {
     this._config = normalizeConfig(config);
-    this._watched = watchedEntities(this._config);
+    this._effective = withDevices(this._config, this._prefs);
+    this._watched = watchedEntities(this._effective);
     this._stats = undefined;
     this._fetchedHour = 0;
     this._detachCollection();
@@ -204,13 +208,15 @@ export class EnergieEauCard extends LitElement {
     this._fetchedHour = hourStart(now);
     if (this._prefsHour !== hourStart(now)) {
       this._prefsHour = hourStart(now);
-      hass
-        .callWS?.<EnergyPrefs>({ type: 'energy/get_prefs' })
-        .then((p) => (this._prefs = p ?? undefined))
-        .catch(() => undefined); // no Energy dashboard: default colours
+      const prefs = Promise.resolve(hass.callWS?.<EnergyPrefs>({ type: 'energy/get_prefs' }))
+        .then((p) => this._setPrefs(p ?? undefined))
+        .catch(() => undefined); // no Energy dashboard: default colours, no devices to follow
+      // The devices come from the Energy dashboard: know them before asking for their statistics.
+      if (config.devices_source === 'energy' && !this._prefs) await prefs;
     }
+    const effective = this._effective ?? config;
     try {
-      const stats = await fetchStatistics(hass, statisticIds(config), w.start, isLive(w, now) ? undefined : w.end);
+      const stats = await fetchStatistics(hass, statisticIds(effective), w.start, isLive(w, now) ? undefined : w.end);
       if (config === this._config) {
         this._stats = stats;
         this._statsWindow = w;
@@ -220,9 +226,22 @@ export class EnergieEauCard extends LitElement {
     } finally {
       this._fetching = false;
     }
-    // The period changed while the request was running: fetch the new one.
+    // The period or the devices changed while the request was running: fetch again.
     const cur = this._window();
-    if (config === this._config && (cur.start !== w.start || cur.end !== w.end)) void this._refresh();
+    const devicesChanged = this._effective && statisticIds(this._effective).join() !== statisticIds(effective).join();
+    if (config === this._config && (cur.start !== w.start || cur.end !== w.end || devicesChanged)) void this._refresh();
+  }
+
+  /** New Energy preferences: colours, and the devices shown with devices_source: energy. */
+  private _setPrefs(prefs?: EnergyPrefs): void {
+    this._prefs = prefs;
+    if (!this._config) return;
+    const before = this._effective;
+    this._effective = withDevices(this._config, prefs);
+    this._watched = watchedEntities(this._effective);
+    if (before && before !== this._effective && statisticIds(before).join() !== statisticIds(this._effective).join()) {
+      void this._refresh(); // a device was added or removed in the Energy dashboard
+    }
   }
 
   protected firstUpdated(_changed: PropertyValues): void {
@@ -255,14 +274,15 @@ export class EnergieEauCard extends LitElement {
     const sw = this._statsWindow;
     // Statistics of another period are not shown (the new ones are on their way).
     const fresh = this._stats && sw && sw.start === w.start && sw.end === w.end;
-    const period = fresh ? computePeriod(this._hass, this._config, this._stats!, w.start, live) : undefined;
+    const config = this._effective ?? this._config;
+    const period = fresh ? computePeriod(this._hass, config, this._stats!, w.start, live) : undefined;
     const vm = buildModel(
       this._hass,
-      this._config,
+      config,
       period,
       live,
       deviceSlots(this._height) - 1,
-      deviceColors(this._config.devices, this._prefs),
+      deviceColors(config.devices, this._prefs),
     );
     const L = computeLayout(this._width || 500, this._height, {
       gridRings: gridRings(vm),

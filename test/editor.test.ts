@@ -32,10 +32,9 @@ describe('stubFromPrefs', () => {
     });
     expect(stub.solar).toEqual({ power: 'sensor.pv_power', energy: 'sensor.pv_energy' });
     expect(stub.water).toEqual({ flow: 'sensor.water_flow', volume: 'sensor.water_today' });
-    expect(stub.devices).toEqual([
-      { name: 'Boiler', power: 'sensor.boiler_power', energy: 'sensor.boiler_energy' },
-      { name: 'TV', energy: 'sensor.tv_energy' },
-    ]);
+    // The card follows the Energy dashboard's devices by itself.
+    expect(stub.devices_source).toBe('energy');
+    expect(stub.devices).toBeUndefined();
   });
 
   it('finds the fossil share among the states', () => {
@@ -127,7 +126,31 @@ describe('editor element', () => {
     (el.shadowRoot!.querySelectorAll('.device')[0].querySelectorAll('ha-icon-button')[2] as HTMLElement).click();
     await el.updateComplete;
     expect(events[events.length - 1].devices).toHaveLength(5);
-    expect(el.shadowRoot!.querySelectorAll('ha-form')).toHaveLength(1 + 5);
+    expect(el.shadowRoot!.querySelectorAll('ha-form')).toHaveLength(2 + 5);
+    el.remove();
+  });
+
+  it('switches between the Energy dashboard devices and a list of its own', async () => {
+    const { EnergieEauCardEditor } = await import('../src/editor/editor');
+    const el = new EnergieEauCardEditor();
+    el.hass = { ...hass, callWS: (async () => prefs) as never };
+    const { devices: _d, ...noDevices } = baseConfig;
+    el.setConfig({ ...noDevices, devices_source: 'energy' } as never);
+    document.body.appendChild(el);
+    await el.updateComplete;
+    const events: Record<string, unknown>[] = [];
+    el.addEventListener('config-changed', (e) => events.push((e as CustomEvent).detail.config));
+    // Following: no move buttons, the add button customises a device.
+    expect(el.shadowRoot!.querySelector('button.add')!.textContent).toContain('Personnaliser');
+    const toggle = el.shadowRoot!.querySelectorAll('ha-form')[1];
+    toggle.dispatchEvent(new CustomEvent('value-changed', { detail: { value: { devices_from_energy: false } } }));
+    await new Promise((r) => setTimeout(r, 0));
+    const off = events[events.length - 1];
+    expect(off.devices_source).toBe('list');
+    expect(off.devices).toEqual([
+      { name: 'Boiler', power: 'sensor.boiler_power', energy: 'sensor.boiler_energy' },
+      { name: 'TV', energy: 'sensor.tv_energy' },
+    ]);
     el.remove();
   });
 });
@@ -137,7 +160,7 @@ describe('card picker', () => {
     const { EnergieEauCard } = await import('../src/energie-eau-card');
     const h = { ...hass, callWS: (async () => prefs) as never };
     const stub = await EnergieEauCard.getStubConfig(h);
-    expect(stub.devices).toHaveLength(2);
+    expect(stub.devices_source).toBe('energy');
     expect(document.createElement('energie-eau-card-editor')).toBeInstanceOf(HTMLElement);
   });
 });

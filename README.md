@@ -19,6 +19,12 @@ Retours et suggestions bienvenus dans les [issues](https://github.com/qtnlebrun/
 
 Les points animés vont d'autant plus vite que la puissance (ou le débit d'eau) est forte ; désactivables avec `animation: false`, masqués si le système demande de réduire les animations. Captures faites avec des données fictives.
 
+## Appareils
+
+Par défaut, la carte affiche les appareils du tableau Énergie (**Paramètres → Tableaux de bord → Énergie → Consommation individuelle des appareils**) et relit cette liste chaque heure : un appareil ajouté ou retiré là-bas apparaît ou disparaît sans toucher aux cartes. Le nom est celui du tableau Énergie, sinon celui de l'entité ; l'icône, celle choisie dans les réglages de l'entité (puissance, sinon énergie). Pour changer le nom, l'icône ou la couleur d'un appareil, ajoutez-le dans `devices` avec le même capteur (éditeur visuel : « Personnaliser un appareil »). Un appareil qui n'est pas encore affiché reste compté dans « Autres ».
+
+Pour choisir soi-même les appareils, désactivez « Suivre les appareils du tableau Énergie » dans l'éditeur (`devices_source: list`) : la liste reprend alors les appareils suivis jusque-là, à modifier librement. Les cartes configurées avant la v1.3 gardent leur liste.
+
 ## Couleurs des appareils
 
 Chaque appareil prend la même couleur que dans les cartes Énergie de Home Assistant (graphique des appareils, Sankey) : celle de sa position dans la liste des appareils du tableau Énergie, retrouvé par son entité d'énergie (sinon de puissance). Le thème peut les changer avec `--graph-color-N` ou `--color-N`, comme pour ces cartes. Un appareil absent du tableau Énergie garde la couleur par défaut de la carte (`--energie-eau-device-color`), sauf s'il a un `color` (toute couleur CSS). « Autres » est en gris.
@@ -43,7 +49,7 @@ Copiez `energie-eau-card.js` (depuis la dernière release) dans `config/www/`, p
 
 ## Configuration
 
-Ajoutée depuis le sélecteur de cartes, la carte se pré-remplit avec les préférences du tableau Énergie : index et puissance du réseau, solaire, eau, appareils suivis, et le capteur de part fossile s'il en trouve un (unité %, « fossil » dans son nom). L'anneau Tempo est activé si des index de jours blancs ou rouges sont présents. Tout se règle ensuite dans l'éditeur visuel, ou en YAML :
+Ajoutée depuis le sélecteur de cartes, la carte se pré-remplit avec les préférences du tableau Énergie : index et puissance du réseau, solaire, eau, et le capteur de part fossile s'il en trouve un (unité %, « fossil » dans son nom). L'anneau Tempo est activé si des index de jours blancs ou rouges sont présents. Les appareils ne sont pas recopiés : la carte suit ceux du tableau Énergie (voir [Appareils](#appareils)). Tout se règle ensuite dans l'éditeur visuel, ou en YAML :
 
 ```yaml
 type: custom:energie-eau-card
@@ -65,15 +71,13 @@ low_carbon:
 water:
   flow: sensor.water_flow
   volume: sensor.water_volume
-devices:
-  - name: Chauffe-eau
+devices_source: energy   # appareils du tableau Énergie (défaut sans liste devices)
+devices:                 # optionnel ici : personnalise un appareil suivi
+  - energy: sensor.water_heater_energy
     icon: mdi:water-boiler
-    power: sensor.water_heater_power
-    energy: sensor.water_heater_energy
-  - name: Pompe à chaleur
+  - energy: sensor.heat_pump_energy
+    name: Pompe à chaleur
     icon: mdi:heat-pump
-    power: sensor.heat_pump_power
-    energy: sensor.heat_pump_energy
 ```
 
 | Clé | Requis | Rôle |
@@ -86,7 +90,8 @@ devices:
 | `low_carbon.co2_intensity` | non | Intensité carbone (gCO2eq/kWh) |
 | `water.flow`, `water.volume` | oui | Débit et compteur de volume d'eau |
 | `water.unit` | non | `L` ou `m3` (défaut : unité de l'entité) |
-| `devices` | oui | Liste d'appareils : `name`, `icon`, `power`, `energy`, `color` (optionnel) |
+| `devices_source` | non | `energy` : les appareils du tableau Énergie, relus chaque heure (défaut quand il n'y a pas de liste `devices`). `list` : la liste `devices` seule (défaut quand elle est présente, comme avant la v1.3) |
+| `devices` | selon `devices_source` | Appareils : `name`, `icon`, `power`, `energy`, `color` (optionnel). Avec `list`, ce sont les appareils affichés (au moins un). Avec `energy`, chaque entrée personnalise l'appareil du tableau Énergie qui a le même capteur d'énergie (sinon de puissance) |
 | `devices_sort` | non | `energy` (défaut) ou `power`. Décide aussi de la valeur en gros dans tous les cercles : l'énergie de la période (puissance dessous) avec `energy`, la puissance instantanée (énergie dessous) avec `power`. Hors présent, l'énergie seule |
 | `period` | non | `auto` (défaut : suit le sélecteur de dates Énergie de la vue, sinon aujourd'hui) ou `today` (toujours aujourd'hui) |
 | `collection_key` | non | Pour suivre un sélecteur de dates précis : la même valeur que son `collection_key` (commence par `energy_`) |

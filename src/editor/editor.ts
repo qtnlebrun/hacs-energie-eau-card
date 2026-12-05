@@ -7,7 +7,9 @@ import { LitElement, css, html, nothing } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import type { DeviceConfig, EnergieEauCardConfig, GridIndexConfig } from '../config';
 import type { HomeAssistant } from '../types';
+import { energyDevices } from '../devices';
 import { editorLabels } from './labels';
+import type { EnergyPrefs } from './stub';
 
 type Schema = Record<string, unknown>;
 type Cfg = EnergieEauCardConfig & Record<string, unknown>;
@@ -162,13 +164,41 @@ export class EnergieEauCardEditor extends LitElement {
   }
 
   private _setDevices(devices: DeviceConfig[]): void {
-    if (this._config) this._emit({ ...this._config, devices });
+    if (!this._config) return;
+    // Following the Energy dashboard needs no list: leave the key out when it is empty.
+    const { devices: _old, ...rest } = this._config;
+    this._emit((this._fromEnergy() && devices.length === 0 ? rest : { ...rest, devices }) as Cfg);
+  }
+
+  /** Same default as the card: the Energy dashboard's devices when no list is given. */
+  private _fromEnergy(): boolean {
+    const c = this._config;
+    return (c?.devices_source ?? (c?.devices ? 'list' : 'energy')) === 'energy';
+  }
+
+  private async _setFromEnergy(on: boolean): Promise<void> {
+    if (!this._config || on === this._fromEnergy()) return;
+    const next: Cfg = { ...this._config, devices_source: on ? 'energy' : 'list' };
+    if (on) {
+      if (!next.devices?.length) delete next.devices;
+    } else if (!next.devices?.length) {
+      // Back to a list of one's own: start from the devices followed until now.
+      let prefs: EnergyPrefs | undefined;
+      try {
+        prefs = (await this.hass?.callWS?.<EnergyPrefs>({ type: 'energy/get_prefs' })) ?? undefined;
+      } catch {
+        prefs = undefined;
+      }
+      next.devices = energyDevices(prefs, this._config.devices);
+    }
+    this._emit(next);
   }
 
   protected render() {
     if (!this.hass || !this._config) return nothing;
     const L = this._labels;
     const devices = this._devices();
+    const fromEnergy = this._fromEnergy();
     return html`
       <ha-form
         .hass=${this.hass}
@@ -181,15 +211,25 @@ export class EnergieEauCardEditor extends LitElement {
       <div class="devices">
         <div class="head">${L.devices}</div>
         <div class="help">${L.devices_help}</div>
+        <ha-form
+          .hass=${this.hass}
+          .data=${{ devices_from_energy: fromEnergy }}
+          .schema=${[{ name: 'devices_from_energy', selector: { boolean: {} } }]}
+          .computeLabel=${this._label}
+          @value-changed=${(e: CustomEvent) => void this._setFromEnergy(!!(e.detail.value as { devices_from_energy?: boolean }).devices_from_energy)}
+        ></ha-form>
+        ${fromEnergy ? html`<div class="help">${L.overrides_help}</div>` : nothing}
         ${devices.map(
           (d, i) => html`
             <div class="device">
               <div class="row">
                 <span class="dname">${d.name || d.power || d.energy || `${L.device} ${i + 1}`}</span>
-                <ha-icon-button .label=${L.move_up} .path=${mdiArrowUp} ?disabled=${i === 0}
-                  @click=${() => this._setDevices(move(devices, i, -1))}></ha-icon-button>
-                <ha-icon-button .label=${L.move_down} .path=${mdiArrowDown} ?disabled=${i === devices.length - 1}
-                  @click=${() => this._setDevices(move(devices, i, 1))}></ha-icon-button>
+                ${fromEnergy
+                  ? nothing
+                  : html`<ha-icon-button .label=${L.move_up} .path=${mdiArrowUp} ?disabled=${i === 0}
+                        @click=${() => this._setDevices(move(devices, i, -1))}></ha-icon-button>
+                      <ha-icon-button .label=${L.move_down} .path=${mdiArrowDown} ?disabled=${i === devices.length - 1}
+                        @click=${() => this._setDevices(move(devices, i, 1))}></ha-icon-button>`}
                 <ha-icon-button .label=${L.remove} .path=${mdiDelete}
                   @click=${() => this._setDevices(devices.filter((_, j) => j !== i))}></ha-icon-button>
               </div>
@@ -205,7 +245,7 @@ export class EnergieEauCardEditor extends LitElement {
           `,
         )}
         <button class="add" @click=${() => this._setDevices([...devices, {}])}>
-          <svg viewBox="0 0 24 24"><path d=${mdiPlus}></path></svg>${L.add_device}
+          <svg viewBox="0 0 24 24"><path d=${mdiPlus}></path></svg>${fromEnergy ? L.add_override : L.add_device}
         </button>
       </div>
     `;

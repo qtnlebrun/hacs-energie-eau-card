@@ -129,7 +129,11 @@ export function buildModel(
     const st = s(entity);
     return {
       name: d.name?.trim() || String(st?.attributes.friendly_name ?? entity ?? '?'),
-      icon: d.icon ?? (st?.attributes.icon as string | undefined),
+      icon:
+        d.icon ??
+        (st?.attributes.icon as string | undefined) ??
+        (entity ? hass.entities?.[entity]?.icon ?? undefined : undefined) ??
+        (d.energy && d.energy !== entity ? hass.entities?.[d.energy]?.icon ?? undefined : undefined),
       color: colors[i],
       entity,
       power: watts(d.power),

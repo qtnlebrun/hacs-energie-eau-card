@@ -7,6 +7,8 @@
 export type Period = 'auto' | 'today';
 export type DevicesSort = 'energy' | 'power';
 export type WaterUnit = 'L' | 'm3';
+/** energy: the devices of the Energy dashboard, read again each hour; list: the `devices` list. */
+export type DevicesSource = 'energy' | 'list';
 
 export interface DeviceConfig {
   name?: string;
@@ -33,6 +35,8 @@ export interface EnergieEauCardConfig {
   collection_key?: string;
   animation?: boolean;
   devices_sort?: DevicesSort;
+  /** Default: list when `devices` is given, else energy. */
+  devices_source?: DevicesSource;
   grid: {
     power: string;
     energy: string | GridIndexConfig | (string | GridIndexConfig)[];
@@ -54,7 +58,8 @@ export interface EnergieEauCardConfig {
     volume: string;
     unit?: WaterUnit;
   };
-  devices: DeviceConfig[];
+  /** With devices_source: list, the devices shown; with energy, optional overrides (name, icon, colour). */
+  devices?: DeviceConfig[];
 }
 
 /** Normalised configuration: defaults applied, lists always arrays. */
@@ -62,6 +67,8 @@ export interface NormalizedConfig extends EnergieEauCardConfig {
   period: Period;
   animation: boolean;
   devices_sort: DevicesSort;
+  devices_source: DevicesSource;
+  devices: DeviceConfig[];
   grid: {
     power: string;
     energy: EnergieEauCardConfig['grid']['energy'];
@@ -131,10 +138,16 @@ export function normalizeConfig(input: unknown): NormalizedConfig {
     if (!solar.power && !solar.energy) solar = undefined;
   }
 
-  if (!Array.isArray(config.devices)) {
-    throw new ConfigError('La liste « devices » est requise (au moins un appareil).');
+  const rawSource = config.devices_source ?? (config.devices === undefined || config.devices === null ? 'energy' : 'list');
+  if (rawSource !== 'energy' && rawSource !== 'list') {
+    throw new ConfigError('« devices_source » doit valoir energy ou list.');
   }
-  const devices: DeviceConfig[] = config.devices.map((d, i) => {
+  const source: DevicesSource = rawSource;
+  const rawDevices = config.devices ?? [];
+  if (!Array.isArray(rawDevices)) {
+    throw new ConfigError('« devices » doit être une liste d’appareils.');
+  }
+  const devices: DeviceConfig[] = rawDevices.map((d, i) => {
     if (!d || typeof d !== 'object') throw new ConfigError(`devices[${i}] doit être un objet.`);
     const dev = d as Record<string, unknown>;
     const out: DeviceConfig = {
@@ -149,7 +162,9 @@ export function normalizeConfig(input: unknown): NormalizedConfig {
     }
     return out;
   });
-  if (devices.length === 0) throw new ConfigError('La liste « devices » doit contenir au moins un appareil.');
+  if (source === 'list' && devices.length === 0) {
+    throw new ConfigError('La liste « devices » doit contenir au moins un appareil (ou devices_source: energy).');
+  }
 
   const rawPeriod = config.period ?? 'auto';
   if (rawPeriod !== 'auto' && rawPeriod !== 'today' && rawPeriod !== 'energy_date_selection') {
@@ -184,6 +199,7 @@ export function normalizeConfig(input: unknown): NormalizedConfig {
     ...(collectionKey ? { collection_key: collectionKey } : {}),
     animation: config.animation !== false,
     devices_sort: sort,
+    devices_source: source,
     grid: { power: gridPower, energy: rawEnergy as EnergieEauCardConfig['grid']['energy'], energyList, indexes },
     tariffs,
     solar,

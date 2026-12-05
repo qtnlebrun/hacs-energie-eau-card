@@ -3,7 +3,7 @@
  * Energy dashboard preferences of the Home Assistant it runs in (nothing is stored
  * in the card itself).
  */
-import type { DeviceConfig, EnergieEauCardConfig } from '../config';
+import type { EnergieEauCardConfig } from '../config';
 import { tempoKey } from '../tariffs';
 import type { HomeAssistant } from '../types';
 
@@ -44,11 +44,6 @@ export function stubFromPrefs(prefs: EnergyPrefs, hass: HomeAssistant): Omit<Ene
 
   const solar = solarSources[0];
   const water = waterSources[0];
-  const devices: DeviceConfig[] = (prefs.device_consumption ?? []).map((d) => ({
-    ...(d.name ? { name: d.name.trim() } : {}),
-    ...(d.stat_rate ? { power: d.stat_rate } : {}),
-    ...(d.stat_consumption ? { energy: d.stat_consumption } : {}),
-  }));
 
   const isTempo = energy.some((id) => {
     const k = tempoKey(`${id} ${hass.states[id]?.attributes.friendly_name ?? ''}`);
@@ -74,7 +69,8 @@ export function stubFromPrefs(prefs: EnergyPrefs, hass: HomeAssistant): Omit<Ene
       flow: water?.stat_rate ?? guess(hass, (_id, a) => a.device_class === 'volume_flow_rate') ?? '',
       volume: water?.stat_energy_from ?? guess(hass, (_id, a) => a.device_class === 'water') ?? '',
     },
-    devices,
+    // The devices are read from the Energy dashboard by the card itself, each hour.
+    devices_source: 'energy',
   };
 }
 
