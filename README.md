@@ -95,10 +95,18 @@ devices:                 # optionnel ici : personnalise un appareil suivi
 | `devices_sort` | non | `energy` (défaut) ou `power`. Décide aussi de la valeur en gros dans tous les cercles : l'énergie de la période (puissance dessous) avec `energy`, la puissance instantanée (énergie dessous) avec `power`. Hors présent, l'énergie seule |
 | `period` | non | `auto` (défaut : suit le sélecteur de dates Énergie de la vue, sinon aujourd'hui) ou `today` (toujours aujourd'hui) |
 | `collection_key` | non | Pour suivre un sélecteur de dates précis : la même valeur que son `collection_key` (commence par `energy_`) |
+| `home_tap_action` | non | Action au clic sur la maison, comme le `tap_action` des cartes de Home Assistant : `more-info` (défaut, puissance du réseau ; `entity` pour en choisir une autre), `none`, `navigate` avec `navigation_path`, `url` avec `url_path`, `perform-action`… |
 | `animation` | non | `false` pour couper les points animés |
 | `title` | non | Titre affiché en haut à gauche |
 
-Cliquer sur un cercle ouvre la fenêtre d'informations de son entité. Le survol du cercle Réseau donne les kWh de chaque tarif.
+Cliquer sur un cercle ouvre la fenêtre d'informations de son entité. Pour la maison, l'action se règle avec `home_tap_action` (éditeur : « Clic sur la maison »), par exemple pour ouvrir une autre page :
+
+```yaml
+home_tap_action:
+  action: navigate
+  navigation_path: /lovelace/energie
+```
+ Le survol du cercle Réseau donne les kWh de chaque tarif.
 
 ## Développement
 

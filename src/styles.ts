@@ -94,6 +94,9 @@ export const styles = css`
     outline: 2px solid var(--primary-color, #03a9f4);
     outline-offset: 4px;
   }
+  .node.static {
+    cursor: default;
+  }
   .node.dashed {
     border-style: dashed;
   }

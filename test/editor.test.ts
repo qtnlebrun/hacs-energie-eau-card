@@ -164,3 +164,13 @@ describe('card picker', () => {
     expect(document.createElement('energie-eau-card-editor')).toBeInstanceOf(HTMLElement);
   });
 });
+
+describe('home tap action in the editor', () => {
+  it('drops the key for the default action and keeps a navigate one', () => {
+    const base = { ...baseConfig } as never;
+    expect(formToConfig(base, { home_tap_action: { action: 'more-info' } }).home_tap_action).toEqual({ action: 'more-info' });
+    expect('home_tap_action' in formToConfig(base, { home_tap_action: undefined })).toBe(false);
+    const nav = { action: 'navigate', navigation_path: '/energy' };
+    expect(formToConfig(base, { home_tap_action: nav }).home_tap_action).toEqual(nav);
+  });
+});
