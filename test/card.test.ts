@@ -328,3 +328,34 @@ describe('energie-eau-card following the Energy dashboard devices', () => {
     el.remove();
   });
 });
+
+describe('energie-eau-card tap on the house', () => {
+  const homeButton = (el: EnergieEauCard) =>
+    [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('button.node')].find((b) => b.title === 'Maison')!;
+
+  it('opens the grid power details by default', async () => {
+    const el = await mount();
+    let target = '';
+    el.addEventListener('hass-more-info', (ev) => (target = (ev as CustomEvent).detail.entityId));
+    homeButton(el).click();
+    expect(target).toBe('sensor.grid_power');
+  });
+
+  it('does nothing with action: none', async () => {
+    const el = await mount({ ...baseConfig, home_tap_action: { action: 'none' } });
+    const events: string[] = [];
+    for (const n of ['hass-more-info', 'hass-action']) el.addEventListener(n, () => events.push(n));
+    homeButton(el).click();
+    expect(events).toEqual([]);
+    expect(homeButton(el).classList.contains('static')).toBe(true);
+  });
+
+  it('hands navigate to Home Assistant', async () => {
+    const tap = { action: 'navigate', navigation_path: '/lovelace/energy' };
+    const el = await mount({ ...baseConfig, home_tap_action: tap });
+    let detail: { config: { tap_action: unknown }; action: string } | undefined;
+    el.addEventListener('hass-action', (ev) => (detail = (ev as CustomEvent).detail));
+    homeButton(el).click();
+    expect(detail).toEqual({ config: { entity: 'sensor.grid_power', tap_action: tap }, action: 'tap' });
+  });
+});

@@ -5,6 +5,7 @@ const fr: Record<string, string> = {
   period: 'Période',
   devices_sort: 'Tri des appareils et valeurs prioritaires',
   animation: 'Points animés',
+  home_tap_action: 'Clic sur la maison',
   grid: 'Réseau',
   power: 'Puissance',
   energy: 'Énergie',
@@ -38,6 +39,7 @@ const fr: Record<string, string> = {
   opt_preset_tempo: 'Tempo (HC/HP, Bleu/Blanc/Rouge)',
   opt_preset_none: 'Un arc par index',
   opt_unit_auto: 'Celle de l’entité',
+  home_tap_help: 'Par défaut, ouvre les informations de la puissance du réseau.',
   tariff_help: 'Découpe l’énergie réseau par index. Tempo déduit noms et couleurs des noms d’entités.',
 };
 
@@ -47,6 +49,7 @@ const en: Record<string, string> = {
   period: 'Period',
   devices_sort: 'Device order and priority values',
   animation: 'Animated dots',
+  home_tap_action: 'Tap on the house',
   grid: 'Grid',
   power: 'Power',
   energy: 'Energy',
@@ -80,6 +83,7 @@ const en: Record<string, string> = {
   opt_preset_tempo: 'Tempo (off-peak/peak, blue/white/red)',
   opt_preset_none: 'One arc per meter',
   opt_unit_auto: 'From the entity',
+  home_tap_help: 'By default, opens the grid power details.',
   tariff_help: 'Splits grid energy by meter. Tempo reads names and colours from entity names.',
 };
 

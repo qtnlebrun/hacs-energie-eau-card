@@ -19,6 +19,15 @@ export interface DeviceConfig {
   energy?: string;
 }
 
+/** Home Assistant action config (same keys as tap_action in the core cards). */
+export interface ActionConfig {
+  action: string;
+  navigation_path?: string;
+  url_path?: string;
+  entity?: string;
+  [key: string]: unknown;
+}
+
 export interface GridIndexConfig {
   entity: string;
   name?: string;
@@ -37,6 +46,8 @@ export interface EnergieEauCardConfig {
   devices_sort?: DevicesSort;
   /** Default: list when `devices` is given, else energy. */
   devices_source?: DevicesSource;
+  /** What a click on the house does: more-info (default), none, navigate, url… */
+  home_tap_action?: ActionConfig;
   grid: {
     power: string;
     energy: string | GridIndexConfig | (string | GridIndexConfig)[];
@@ -187,6 +198,21 @@ export function normalizeConfig(input: unknown): NormalizedConfig {
     tariffs = { preset };
   }
 
+  let homeTap: ActionConfig | undefined;
+  if (config.home_tap_action !== undefined && config.home_tap_action !== null) {
+    const a = config.home_tap_action as Record<string, unknown>;
+    if (typeof a !== 'object' || Array.isArray(a) || typeof a.action !== 'string' || !a.action) {
+      throw new ConfigError('« home_tap_action » doit contenir « action » (more-info, none, navigate…).');
+    }
+    if (a.action === 'navigate' && (typeof a.navigation_path !== 'string' || !a.navigation_path.trim())) {
+      throw new ConfigError('« home_tap_action » : navigate demande « navigation_path » (ex. /lovelace/energie).');
+    }
+    if (a.action === 'url' && (typeof a.url_path !== 'string' || !a.url_path.trim())) {
+      throw new ConfigError('« home_tap_action » : url demande « url_path ».');
+    }
+    homeTap = a as ActionConfig;
+  }
+
   const unit = water.unit;
   if (unit !== undefined && unit !== 'L' && unit !== 'm3') {
     throw new ConfigError('« water.unit » doit valoir L ou m3.');
@@ -200,6 +226,7 @@ export function normalizeConfig(input: unknown): NormalizedConfig {
     animation: config.animation !== false,
     devices_sort: sort,
     devices_source: source,
+    ...(homeTap ? { home_tap_action: homeTap } : {}),
     grid: { power: gridPower, energy: rawEnergy as EnergieEauCardConfig['grid']['energy'], energyList, indexes },
     tariffs,
     solar,

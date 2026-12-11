@@ -27,7 +27,7 @@ import { deviceColors } from './colors';
 import type { HomeAssistant, LovelaceGridOptions } from './types';
 
 export const CARD_TYPE = 'energie-eau-card';
-const VERSION = '1.3.0';
+const VERSION = '1.4.0';
 const REFRESH_MS = 5 * 60_000;
 
 const ICONS = {
@@ -260,6 +260,24 @@ export class EnergieEauCard extends LitElement {
     this._observed = canvas;
   }
 
+  /**
+   * Click on the house: home_tap_action, else more-info of the grid power. Actions other
+   * than more-info and none go to Home Assistant's own handler (hass-action), so they
+   * behave as in the core cards (navigate, url, perform-action…).
+   */
+  private _homeTap(entity: string): void {
+    const a = this._config?.home_tap_action;
+    if (!a || a.action === 'more-info') return this._moreInfo(a?.entity ?? entity);
+    if (a.action === 'none') return;
+    this.dispatchEvent(
+      new CustomEvent('hass-action', {
+        detail: { config: { entity, tap_action: a }, action: 'tap' },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+
   private _moreInfo(entityId?: string): void {
     if (!entityId) return;
     this.dispatchEvent(new CustomEvent('hass-more-info', { detail: { entityId }, bubbles: true, composed: true }));
@@ -404,13 +422,15 @@ export class EnergieEauCard extends LitElement {
       entity?: string,
       rings = 0,
       tooltip = label,
+      onTap: (() => void) | null = () => this._moreInfo(entity),
     ) => html`
       <div class="label" style="left:${p.x}px;top:${p.y - L.R - 34 - Math.max(0, rings - 1) * RING_STEP}px">${label}</div>
       <button
-        class="node"
+        class="node ${onTap ? '' : 'static'}"
         style="left:${p.x}px;top:${p.y}px;width:${L.R * 2}px;height:${L.R * 2}px;--c:${color}"
         title=${tooltip}
-        @click=${() => this._moreInfo(entity)}
+        tabindex=${onTap ? 0 : -1}
+        @click=${() => onTap?.()}
       >
         <ha-icon .icon=${icon}></ha-icon><b>${big}</b>${small ? html`<small>${small}</small>` : nothing}
       </button>
@@ -489,7 +509,17 @@ export class EnergieEauCard extends LitElement {
         t.water,
         vm.water.entity,
       )}
-      ${node(L.home, 'var(--eec-home)', ICONS.home, ...pe(vm.home.power, vm.home.energy), t.home, g.entity)}
+      ${node(
+        L.home,
+        'var(--eec-home)',
+        ICONS.home,
+        ...pe(vm.home.power, vm.home.energy),
+        t.home,
+        g.entity,
+        0,
+        t.home,
+        this._config?.home_tap_action?.action === 'none' ? null : () => this._homeTap(g.entity),
+      )}
       ${mix} ${devices}
     `;
   }

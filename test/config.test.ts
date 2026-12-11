@@ -55,3 +55,12 @@ describe('normalizeConfig', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 });
+
+describe('home_tap_action', () => {
+  it('accepts Home Assistant actions and checks what they need', () => {
+    expect(normalizeConfig({ ...baseConfig, home_tap_action: { action: 'none' } }).home_tap_action).toEqual({ action: 'none' });
+    expect(normalizeConfig(baseConfig).home_tap_action).toBeUndefined();
+    expect(() => normalizeConfig({ ...baseConfig, home_tap_action: { action: 'navigate' } })).toThrow(/navigation_path/);
+    expect(() => normalizeConfig({ ...baseConfig, home_tap_action: 'none' })).toThrow(ConfigError);
+  });
+});

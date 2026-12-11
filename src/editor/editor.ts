@@ -42,6 +42,10 @@ export function mainSchema(L: Record<string, string>): Schema[] {
           ],
         },
         { name: 'animation', selector: { boolean: {} } },
+        {
+          name: 'home_tap_action',
+          selector: { ui_action: { actions: ['more-info', 'navigate', 'url', 'perform-action', 'none'], default_action: 'more-info' } },
+        },
       ],
     },
     {
@@ -118,6 +122,9 @@ export function formToConfig(old: Cfg, data: Record<string, unknown>): Cfg {
   if (tariff_preset === 'tempo' || tariff_preset === 'none') next.tariffs = { ...(old.tariffs ?? {}), preset: tariff_preset };
   else delete next.tariffs;
   if (!next.title) delete next.title;
+  // Default (more-info of the grid power) needs no key.
+  const tap = next.home_tap_action as { action?: string } | undefined;
+  if (!tap || !tap.action || tap.action === 'default') delete next.home_tap_action;
   if (next.water) {
     next.water = { ...next.water };
     if (!next.water.unit) delete next.water.unit;
@@ -157,7 +164,7 @@ export class EnergieEauCardEditor extends LitElement {
 
   private _label = (s: Schema) => this._labels[`${s.name === 'energy' && this._inGrid(s) ? 'grid_energy' : s.name}`] ?? String(s.name);
   private _inGrid = (s: Schema) => !!(s.selector as { entity?: { multiple?: boolean } })?.entity?.multiple;
-  private _helper = (s: Schema) => (s.name === 'tariff_preset' ? this._labels.tariff_help : undefined);
+  private _helper = (s: Schema) => (s.name === 'tariff_preset' ? this._labels.tariff_help : s.name === 'home_tap_action' ? this._labels.home_tap_help : undefined);
 
   private _devices(): DeviceConfig[] {
     return this._config?.devices ?? [];
