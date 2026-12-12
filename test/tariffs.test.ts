@@ -119,3 +119,17 @@ describe('card height', () => {
     expect(b.devices[6].y).toBe(568 - 56);
   });
 });
+
+describe('pie layout', () => {
+  it('keeps the donut and legend inside the card, with more rows when taller', async () => {
+    const { computeLayout, pieLayout } = await import('../src/layout');
+    for (const w of [380, 500, 640]) {
+      const P = pieLayout(computeLayout(w, 376));
+      const outer = P.radius + P.thickness / 2;
+      expect(P.cx + outer).toBeLessThanOrEqual(w);
+      expect(P.legend.x + P.legend.width).toBeLessThanOrEqual(w);
+      expect(P.legend.y + P.legend.rows * P.legend.step).toBeLessThanOrEqual(376);
+    }
+    expect(pieLayout(computeLayout(500, 568)).legend.rows).toBeGreaterThan(pieLayout(computeLayout(500, 376)).legend.rows);
+  });
+});

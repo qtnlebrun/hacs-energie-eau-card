@@ -25,6 +25,12 @@ Par défaut, la carte affiche les appareils du tableau Énergie (**Paramètres �
 
 Pour choisir soi-même les appareils, désactivez « Suivre les appareils du tableau Énergie » dans l'éditeur (`devices_source: list`) : la liste reprend alors les appareils suivis jusque-là, à modifier librement. Les cartes configurées avant la v1.3 gardent leur liste.
 
+### Bulles ou camembert
+
+Avec `devices_display: pie` (éditeur : « Affichage des appareils »), les appareils forment un camembert à droite de la maison, aux mêmes couleurs, avec une légende (nom et valeur). Cliquer sur une part ou une ligne de la légende ouvre l'appareil ; le survol donne sa part en %.
+
+![Camembert](docs/apercu-camembert.png)
+
 ## Couleurs des appareils
 
 Chaque appareil prend la même couleur que dans les cartes Énergie de Home Assistant (graphique des appareils, Sankey) : celle de sa position dans la liste des appareils du tableau Énergie, retrouvé par son entité d'énergie (sinon de puissance). Le thème peut les changer avec `--graph-color-N` ou `--color-N`, comme pour ces cartes. Un appareil absent du tableau Énergie garde la couleur par défaut de la carte (`--energie-eau-device-color`), sauf s'il a un `color` (toute couleur CSS). « Autres » est en gris.
@@ -95,6 +101,7 @@ devices:                 # optionnel ici : personnalise un appareil suivi
 | `devices_sort` | non | `energy` (défaut) ou `power`. Décide aussi de la valeur en gros dans tous les cercles : l'énergie de la période (puissance dessous) avec `energy`, la puissance instantanée (énergie dessous) avec `power`. Hors présent, l'énergie seule |
 | `period` | non | `auto` (défaut : suit le sélecteur de dates Énergie de la vue, sinon aujourd'hui) ou `today` (toujours aujourd'hui) |
 | `collection_key` | non | Pour suivre un sélecteur de dates précis : la même valeur que son `collection_key` (commence par `energy_`) |
+| `devices_display` | non | `bubbles` (défaut) : un cercle par appareil. `pie` : un camembert des parts de chaque appareil (énergie de la période, ou puissance avec `devices_sort: power`), avec une légende dessous qui affiche autant d'appareils qu'elle peut en contenir, puis « Autres » |
 | `home_tap_action` | non | Action au clic sur la maison, comme le `tap_action` des cartes de Home Assistant : `more-info` (défaut, puissance du réseau ; `entity` pour en choisir une autre), `none`, `navigate` avec `navigation_path`, `url` avec `url_path`, `perform-action`… |
 | `animation` | non | `false` pour couper les points animés |
 | `title` | non | Titre affiché en haut à gauche |

@@ -31,6 +31,7 @@ export interface Layout {
   home: Point;
   devices: Point[]; // one per slot, see deviceSlots()
   busX: number; // vertical line feeding the devices
+  homeOut: number; // x where flows leave the house on its right
   labelMax: number; // max width of a device label
   paths: {
     solar: string;
@@ -109,6 +110,7 @@ export function computeLayout(width: number, height = CARD_HEIGHT, opts: LayoutO
     home: { x: c2, y: my },
     devices: dys.map((y) => ({ x: dx, y })),
     busX,
+    homeOut: c2 + hOut,
     labelMax: Math.max(40, W - (dx + r + 10) - 8),
     paths: {
       solar: solarPath,
@@ -139,4 +141,35 @@ export function arc(radius: number, start: number, share: number, gap = 2) {
   const C = 2 * Math.PI * radius;
   const len = Math.max(0, C * share - (share < 1 ? gap : 0));
   return { dasharray: `${len} ${C}`, dashoffset: `${-C * start}` };
+}
+
+/** Where the devices pie and its legend go, in place of the device circles. */
+export interface PieLayout {
+  cx: number;
+  cy: number;
+  radius: number; // middle of the donut's stroke
+  thickness: number;
+  /** Flow from the house to the pie: right, up the bus, into the donut's left side. */
+  path: string;
+  legend: { x: number; y: number; width: number; step: number; rows: number };
+}
+
+export const PIE_ROW = 22;
+
+export function pieLayout(L: Layout): PieLayout {
+  const left = L.busX + 14;
+  const zone = Math.max(80, L.width - 10 - left);
+  const thickness = L.narrow ? 12 : 16;
+  const outer = Math.max(30, Math.min(L.narrow ? 46 : 62, zone / 2 - 4));
+  const radius = outer - thickness / 2;
+  const cx = left + zone / 2;
+  const cy = 30 + outer; // under the header
+  const startX = L.homeOut;
+  const my = L.home.y;
+  const k = Math.min(10, Math.abs(my - cy) / 2);
+  const endX = cx - outer - 4;
+  const path = `M${startX} ${my}H${L.busX - k}Q${L.busX} ${my} ${L.busX} ${my - k}V${cy + k}Q${L.busX} ${cy} ${L.busX + k} ${cy}H${endX}`;
+  const top = cy + outer + 14;
+  const rows = Math.max(2, Math.floor((L.height - 8 - top) / PIE_ROW));
+  return { cx, cy, radius, thickness, path, legend: { x: left, y: top, width: zone, step: PIE_ROW, rows } };
 }

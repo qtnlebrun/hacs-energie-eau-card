@@ -39,6 +39,7 @@ export function mainSchema(L: Record<string, string>): Schema[] {
           schema: [
             select('period', [['auto', L.opt_auto], ['today', L.opt_today]]),
             select('devices_sort', [['energy', L.opt_sort_energy], ['power', L.opt_sort_power]]),
+            select('devices_display', [['bubbles', L.opt_display_bubbles], ['pie', L.opt_display_pie]]),
           ],
         },
         { name: 'animation', selector: { boolean: {} } },
@@ -122,6 +123,7 @@ export function formToConfig(old: Cfg, data: Record<string, unknown>): Cfg {
   if (tariff_preset === 'tempo' || tariff_preset === 'none') next.tariffs = { ...(old.tariffs ?? {}), preset: tariff_preset };
   else delete next.tariffs;
   if (!next.title) delete next.title;
+  if (next.devices_display === 'bubbles') delete next.devices_display;
   // Default (more-info of the grid power) needs no key.
   const tap = next.home_tap_action as { action?: string } | undefined;
   if (!tap || !tap.action || tap.action === 'default') delete next.home_tap_action;
@@ -138,6 +140,7 @@ export function configToForm(c: Cfg): Record<string, unknown> {
     ...c,
     period: c.period === 'today' ? 'today' : 'auto',
     devices_sort: c.devices_sort ?? 'energy',
+    devices_display: c.devices_display ?? 'bubbles',
     animation: c.animation !== false,
     grid: { power: c.grid?.power, energy: ids(c.grid?.energy) },
     tariff_preset: c.tariffs ? (c.tariffs.preset ?? 'none') : 'off',

@@ -64,3 +64,11 @@ describe('home_tap_action', () => {
     expect(() => normalizeConfig({ ...baseConfig, home_tap_action: 'none' })).toThrow(ConfigError);
   });
 });
+
+describe('devices_display', () => {
+  it('defaults to bubbles and accepts pie only', () => {
+    expect(normalizeConfig(baseConfig).devices_display).toBe('bubbles');
+    expect(normalizeConfig({ ...baseConfig, devices_display: 'pie' }).devices_display).toBe('pie');
+    expect(() => normalizeConfig({ ...baseConfig, devices_display: 'bars' })).toThrow(ConfigError);
+  });
+});
