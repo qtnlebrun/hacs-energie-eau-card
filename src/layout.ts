@@ -156,20 +156,24 @@ export interface PieLayout {
 
 export const PIE_ROW = 22;
 
-export function pieLayout(L: Layout): PieLayout {
+/** `count`: legend rows actually used; with fewer than fit, the pie and legend are centred vertically. */
+export function pieLayout(L: Layout, count?: number): PieLayout {
   const left = L.busX + 14;
   const zone = Math.max(80, L.width - 10 - left);
   const thickness = L.narrow ? 12 : 16;
   const outer = Math.max(30, Math.min(L.narrow ? 46 : 62, zone / 2 - 4));
   const radius = outer - thickness / 2;
   const cx = left + zone / 2;
-  const cy = 30 + outer; // under the header
+  const top0 = 30 + outer * 2 + 14; // legend top when the donut sits under the header
+  const fit = Math.max(2, Math.floor((L.height - 8 - top0) / PIE_ROW));
+  const used = count === undefined ? fit : Math.min(fit, Math.max(1, count));
+  const cy = 30 + outer + ((fit - used) * PIE_ROW) / 2;
   const startX = L.homeOut;
   const my = L.home.y;
   const k = Math.min(10, Math.abs(my - cy) / 2);
   const endX = cx - outer - 4;
   const path = `M${startX} ${my}H${L.busX - k}Q${L.busX} ${my} ${L.busX} ${my - k}V${cy + k}Q${L.busX} ${cy} ${L.busX + k} ${cy}H${endX}`;
   const top = cy + outer + 14;
-  const rows = Math.max(2, Math.floor((L.height - 8 - top) / PIE_ROW));
+  const rows = fit;
   return { cx, cy, radius, thickness, path, legend: { x: left, y: top, width: zone, step: PIE_ROW, rows } };
 }

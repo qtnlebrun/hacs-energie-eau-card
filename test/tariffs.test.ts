@@ -131,5 +131,10 @@ describe('pie layout', () => {
       expect(P.legend.y + P.legend.rows * P.legend.step).toBeLessThanOrEqual(376);
     }
     expect(pieLayout(computeLayout(500, 568)).legend.rows).toBeGreaterThan(pieLayout(computeLayout(500, 376)).legend.rows);
+    // Fewer devices than rows: centred, still inside the card.
+    const full = pieLayout(computeLayout(500, 568));
+    const few = pieLayout(computeLayout(500, 568), 3);
+    expect(few.cy).toBeGreaterThan(full.cy);
+    expect(few.legend.y + 3 * few.legend.step).toBeLessThanOrEqual(568);
   });
 });
