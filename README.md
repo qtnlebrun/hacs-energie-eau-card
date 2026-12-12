@@ -27,7 +27,7 @@ Pour choisir soi-même les appareils, désactivez « Suivre les appareils du tab
 
 ### Bulles ou camembert
 
-Avec `devices_display: pie` (éditeur : « Affichage des appareils »), les appareils forment un camembert à droite de la maison, aux mêmes couleurs, avec une légende (nom et valeur). Comme dans le tableau Énergie, un flux va de la maison au centre, puis un rayon animé part vers chaque part. « Autres » garde toujours son segment. Cliquer sur une part ou une ligne de la légende ouvre l'appareil ; le survol donne sa part en %.
+Avec `devices_display: pie` (éditeur : « Affichage des appareils »), les appareils forment un camembert à droite de la maison, aux mêmes couleurs, avec une légende (nom et valeur). Comme dans le tableau Énergie, un flux va de la maison au centre, puis un rayon animé part vers chaque part. « Autres » garde toujours son segment. Sur une carte plus haute, le camembert grandit, la légende s'aère et les colonnes de gauche se centrent verticalement. Cliquer sur une part ou une ligne de la légende ouvre l'appareil ; le survol donne sa part en %.
 
 ![Camembert](docs/apercu-camembert.png)
 

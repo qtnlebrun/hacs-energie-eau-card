@@ -382,6 +382,7 @@ export class EnergieEauCard extends LitElement {
     const L = computeLayout(this._width || 500, this._height, {
       gridRings: gridRings(vm),
       homeRings: vm.home.mix.length ? 1 : 0,
+      centre: pie,
     });
     const P = pie ? pieLayout(L, vm.devices.length) : undefined;
 

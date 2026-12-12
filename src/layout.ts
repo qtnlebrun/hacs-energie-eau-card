@@ -57,6 +57,8 @@ export function flowRadius(R: number, rings: number): number {
 export interface LayoutOptions {
   gridRings?: number; // rings around the grid circle (low-carbon, tariffs)
   homeRings?: number;
+  /** Pie mode: the solar/grid and water/house columns move down to the middle of a taller card. */
+  centre?: boolean;
 }
 
 export function computeLayout(width: number, height = CARD_HEIGHT, opts: LayoutOptions = {}): Layout {
@@ -69,8 +71,9 @@ export function computeLayout(width: number, height = CARD_HEIGHT, opts: LayoutO
   const dx = W * (narrow ? 0.64 : 0.68);
   // The solar/grid and water/house columns keep their place from the top whatever
   // the height; a taller card only adds device circles on the right.
-  const ty = 112;
-  const my = 282;
+  const shift = opts.centre ? Math.max(0, height - CARD_HEIGHT) / 2 : 0;
+  const ty = 112 + shift;
+  const my = 282 + shift;
   const slots = deviceSlots(height);
   const firstY = 62;
   const lastY = Math.max(CARD_HEIGHT, height) - 56;
@@ -156,26 +159,40 @@ export interface PieLayout {
 
 export const PIE_ROW = 22;
 
-/** `count`: legend rows actually used; with fewer than fit, the pie and legend are centred vertically. */
+/**
+ * `count`: legend rows actually used. The spare height (a taller card, fewer devices
+ * than rows) first enlarges the donut, then spaces the legend rows, and what is
+ * left centres the whole vertically.
+ */
 export function pieLayout(L: Layout, count?: number): PieLayout {
   const left = L.busX + 14;
   const zone = Math.max(80, L.width - 10 - left);
-  const thickness = L.narrow ? 12 : 16;
-  const outer = Math.max(30, Math.min(L.narrow ? 46 : 62, zone / 2 - 4));
+  const top = 30; // under the header
+  const avail = L.height - 8 - top;
+  let outer = Math.max(30, Math.min(L.narrow ? 46 : 62, zone / 2 - 4));
+  const fit = Math.max(2, Math.floor((avail - outer * 2 - 14) / PIE_ROW));
+  const used = count === undefined ? fit : Math.min(fit, Math.max(1, count));
+  let spare = avail - (outer * 2 + 14 + used * PIE_ROW);
+  const grow = Math.max(0, Math.min(spare / 2, zone / 2 - 4 - outer, outer * 0.6));
+  outer += grow;
+  spare -= grow * 2;
+  const step = Math.min(30, PIE_ROW + Math.max(0, spare) / used);
+  spare -= (step - PIE_ROW) * used;
+  const offset = Math.max(0, spare) / 2;
+  const thickness = Math.round(Math.min(outer * 0.28, L.narrow ? 16 : 20));
   const radius = outer - thickness / 2;
   const cx = left + zone / 2;
-  const top0 = 30 + outer * 2 + 14; // legend top when the donut sits under the header
-  const fit = Math.max(2, Math.floor((L.height - 8 - top0) / PIE_ROW));
-  const used = count === undefined ? fit : Math.min(fit, Math.max(1, count));
-  const cy = 30 + outer + ((fit - used) * PIE_ROW) / 2;
+  const cy = top + offset + outer;
   const startX = L.homeOut;
   const my = L.home.y;
   const k = Math.min(10, Math.abs(my - cy) / 2);
+  const dir = cy < my ? -1 : 1;
   // Ends at the donut's centre, where a spoke leaves for each slice.
-  const path = `M${startX} ${my}H${L.busX - k}Q${L.busX} ${my} ${L.busX} ${my - k}V${cy + k}Q${L.busX} ${cy} ${L.busX + k} ${cy}H${cx}`;
-  const top = cy + outer + 14;
-  const rows = fit;
-  return { cx, cy, radius, thickness, path, legend: { x: left, y: top, width: zone, step: PIE_ROW, rows } };
+  const path =
+    k < 1
+      ? `M${startX} ${my}H${cx}`
+      : `M${startX} ${my}H${L.busX - k}Q${L.busX} ${my} ${L.busX} ${my + dir * k}V${cy - dir * k}Q${L.busX} ${cy} ${L.busX + k} ${cy}H${cx}`;
+  return { cx, cy, radius, thickness, path, legend: { x: left, y: cy + outer + 14, width: zone, step, rows: fit } };
 }
 
 /** Spoke from the donut's centre to the inner edge of a slice, at the slice's middle. */
