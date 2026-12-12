@@ -168,6 +168,74 @@ export const styles = css`
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  svg.flows .hub {
+    fill: var(--eec-home);
+  }
+  svg.pie {
+    position: absolute;
+    overflow: visible;
+  }
+  svg.pie .slice {
+    cursor: pointer;
+    pointer-events: visibleStroke;
+  }
+  svg.pie .slice:hover {
+    opacity: 0.8;
+  }
+  .legend-row {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 2px;
+    box-sizing: border-box;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--primary-text-color);
+    font: inherit;
+    font-size: 13px;
+    line-height: 1.2;
+    text-align: left;
+    cursor: pointer;
+  }
+  .legend-row:hover {
+    background: color-mix(in srgb, var(--primary-text-color) 6%, transparent);
+  }
+  .legend-row:focus-visible {
+    outline: 2px solid var(--primary-color, #03a9f4);
+  }
+  .legend-row i {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--c);
+  }
+  .legend-row i.dashed {
+    background: none;
+    border: 2px dashed var(--c);
+    box-sizing: border-box;
+  }
+  .lname {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .lval {
+    flex: none;
+    color: var(--eec-quiet);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .narrow .legend-row {
+    font-size: 12px;
+    gap: 6px;
+  }
+  .narrow .lval {
+    font-size: 11px;
+  }
   .narrow .node ha-icon {
     --mdc-icon-size: 16px;
     margin-bottom: 1px;

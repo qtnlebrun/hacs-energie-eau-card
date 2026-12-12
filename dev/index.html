@@ -32,8 +32,10 @@
     const params = new URLSearchParams(location.search);
     const set = (name) => {
       const s = scenarios[name] ?? scenarios.real;
-      const c = s.config ?? config;
+      let c = s.config ?? config;
       // ?energy=1: devices from the (fictional) Energy preferences, the list only sets the icons.
+      const d = params.get('display');
+      if (d) c = { ...c, devices_display: d };
       card.setConfig(params.get('energy') ? { ...c, devices_source: 'energy', devices: c.devices.map(({ energy, icon }) => ({ energy, icon })) } : c);
       card.hass = s.hass;
     };

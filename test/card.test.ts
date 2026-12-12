@@ -359,3 +359,27 @@ describe('energie-eau-card tap on the house', () => {
     expect(detail).toEqual({ config: { entity: 'sensor.grid_power', tap_action: tap }, action: 'tap' });
   });
 });
+
+describe('energie-eau-card devices as a pie chart', () => {
+  it('draws a slice and a legend row per device shown, « Autres » last', async () => {
+    const el = await mount({ ...baseConfig, devices_display: 'pie' });
+    const rows = [...el.shadowRoot!.querySelectorAll('.legend-row')].map((r) => r.querySelector('.lname')!.textContent);
+    expect(el.shadowRoot!.querySelectorAll('.node.small')).toHaveLength(0);
+    expect(el.shadowRoot!.querySelector('svg.pie')).not.toBeNull();
+    expect(rows.length).toBeGreaterThan(4); // more than the 3 + « Autres » of the bubbles
+    expect(rows[rows.length - 1]).toBe('Autres');
+    expect(el.shadowRoot!.querySelectorAll('svg.pie .slice').length).toBeGreaterThan(0);
+    // « Autres » has its own segment, and each slice its spoke from the centre.
+    const slices = [...el.shadowRoot!.querySelectorAll('svg.pie .slice')];
+    expect(slices[slices.length - 1].getAttribute('stroke')).toBe('var(--eec-others)');
+    expect(el.shadowRoot!.querySelector('svg.flows .hub')).not.toBeNull();
+  });
+
+  it('opens a device from its legend row', async () => {
+    const el = await mount({ ...baseConfig, devices_display: 'pie' });
+    let target = '';
+    el.addEventListener('hass-more-info', (ev) => (target = (ev as CustomEvent).detail.entityId));
+    (el.shadowRoot!.querySelector('.legend-row') as HTMLButtonElement).click();
+    expect(target).toMatch(/^sensor\.[a-e]_power$/);
+  });
+});

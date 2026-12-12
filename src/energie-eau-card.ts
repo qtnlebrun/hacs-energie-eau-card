@@ -4,7 +4,21 @@ import { withDevices } from './devices';
 import { normalizeConfig, watchedEntities, type EnergieEauCardConfig, type NormalizedConfig } from './config';
 import { formatEnergy, formatFlow, formatPercent, formatPower, formatVolume } from './format';
 import { dotDuration, WATER_FLOW_MAX } from './animation';
-import { arc, CARD_HEIGHT, computeLayout, deviceSlots, MAX_ROWS, MIN_ROWS, RING_GAP, RING_STEP, ringLengths, type Layout } from './layout';
+import {
+  arc,
+  CARD_HEIGHT,
+  computeLayout,
+  deviceSlots,
+  MAX_ROWS,
+  MIN_ROWS,
+  pieLayout,
+  pieSpoke,
+  RING_GAP,
+  RING_STEP,
+  ringLengths,
+  type Layout,
+  type PieLayout,
+} from './layout';
 import { locale, strings } from './localize';
 import { computePeriod, statisticIds, type StatsResult } from './data/compute';
 import { fetchStatistics } from './data/statistics';
@@ -27,7 +41,7 @@ import { deviceColors } from './colors';
 import type { HomeAssistant, LovelaceGridOptions } from './types';
 
 export const CARD_TYPE = 'energie-eau-card';
-const VERSION = '1.4.0';
+const VERSION = '1.5.0';
 const REFRESH_MS = 5 * 60_000;
 
 const ICONS = {
@@ -48,6 +62,26 @@ const MIX_COLOR: Record<MixKind, string> = {
 /** Same colour as in Home Assistant's Energy cards when known; « Autres » in grey. */
 const deviceColor = (d: { other?: boolean; color?: string }) =>
   d.other ? 'var(--eec-others)' : (d.color ?? 'var(--eec-device)');
+
+type DeviceView = ViewModel['devices'][number];
+
+/** Slices of the devices pie: each device's share of the value shown first, as a part of the circle. */
+function pieSlices(vm: ViewModel, P: PieLayout) {
+  const usePower = vm.powerFirst || (vm.live && !vm.devices.some((d) => (d.energy ?? 0) > 0));
+  const value = (d: DeviceView) => Math.max(0, (usePower ? d.power : d.energy) ?? 0);
+  const total = vm.devices.reduce((a, d) => a + value(d), 0);
+  const C = 2 * Math.PI * P.radius;
+  // « Autres » always keeps a segment, at least the smallest one, even when it is (nearly) zero.
+  const shares = vm.devices.map((d) => (total > 0 ? value(d) / total : 0) || (d.other && total > 0 ? 1e-6 : 0));
+  const lengths = ringLengths(shares, C, 4);
+  let at = 0;
+  const slices = vm.devices.map((d, i) => {
+    const slice = { device: d, start: at / C, share: lengths[i] / C };
+    at += lengths[i];
+    return slice;
+  });
+  return { slices, total, value };
+}
 
 /** Rings drawn around the grid circle: low-carbon share, then tariffs. */
 const gridRings = (vm: ViewModel) =>
@@ -278,6 +312,51 @@ export class EnergieEauCard extends LitElement {
     );
   }
 
+  /** Devices as a donut of their shares (the value shown first), with a legend below. */
+  private _renderPie(
+    vm: ViewModel,
+    P: PieLayout,
+    lang: string,
+    t: ReturnType<typeof strings>,
+    order: (instant: string, total: string) => [string, string],
+  ) {
+    const { slices: parts, total, value } = pieSlices(vm, P);
+    const outer = P.radius + P.thickness / 2;
+    const size = outer * 2;
+    const name = (d: ViewModel['devices'][number]) => (d.other ? t.others : d.name);
+    const pct = (d: ViewModel['devices'][number]) => (total > 0 ? formatPercent(lang, value(d) / total) : '');
+    const info = (d: ViewModel['devices'][number]) =>
+      [d.other ? t.others_hint.replace('{n}', String(vm.devices.length - 1)) : name(d), order(formatPower(lang, d.power), formatEnergy(lang, d.energy)).filter(Boolean).join(' · '), pct(d)]
+        .filter(Boolean)
+        .join('\n');
+    const slices = parts.map(({ device: d, start, share }) => {
+      if (!share) return nothing;
+      const a = arc(P.radius, start, share, vm.devices.length > 1 ? 2 : 0);
+      return svg`<circle class="slice" cx=${outer} cy=${outer} r=${P.radius} fill="none" stroke=${deviceColor(d)}
+        stroke-width=${P.thickness} stroke-dasharray=${a.dasharray} stroke-dashoffset=${a.dashoffset}
+        transform="rotate(-90 ${outer} ${outer})" @click=${() => this._moreInfo(d.entity)}><title>${info(d)}</title></circle>`;
+    });
+    const rows = vm.devices.map((d, i) => {
+      const [first] = order(formatPower(lang, d.power), formatEnergy(lang, d.energy));
+      return html`<button
+        class="legend-row"
+        style="left:${P.legend.x}px;top:${P.legend.y + i * P.legend.step}px;width:${P.legend.width}px;height:${P.legend.step}px"
+        title=${info(d)}
+        @click=${() => this._moreInfo(d.entity)}
+      >
+        <i class=${d.other ? 'dashed' : ''} style="--c:${deviceColor(d)}"></i><span class="lname">${name(d)}</span><span class="lval">${first}</span>
+      </button>`;
+    });
+    return html`
+      <svg class="pie" width=${size} height=${size} viewBox="0 0 ${size} ${size}"
+        style="left:${P.cx - outer}px;top:${P.cy - outer}px;width:${size}px;height:${size}px" role="img" aria-label=${vm.devices.map((d) => `${name(d)} ${pct(d)}`).join(', ')}>
+        <circle cx=${outer} cy=${outer} r=${P.radius} fill="none" stroke="var(--eec-idle)" stroke-width=${P.thickness}></circle>
+        ${slices}
+      </svg>
+      ${rows}
+    `;
+  }
+
   private _moreInfo(entityId?: string): void {
     if (!entityId) return;
     this.dispatchEvent(new CustomEvent('hass-more-info', { detail: { entityId }, bubbles: true, composed: true }));
@@ -294,23 +373,23 @@ export class EnergieEauCard extends LitElement {
     const fresh = this._stats && sw && sw.start === w.start && sw.end === w.end;
     const config = this._effective ?? this._config;
     const period = fresh ? computePeriod(this._hass, config, this._stats!, w.start, live) : undefined;
-    const vm = buildModel(
-      this._hass,
-      config,
-      period,
-      live,
-      deviceSlots(this._height) - 1,
-      deviceColors(config.devices, this._prefs),
-    );
+    const pie = config.devices_display === 'pie';
+    // The pie's legend has a row per device shown: as many as fit under the donut.
+    const slots = pie
+      ? pieLayout(computeLayout(this._width || 500, this._height)).legend.rows
+      : deviceSlots(this._height);
+    const vm = buildModel(this._hass, config, period, live, slots - 1, deviceColors(config.devices, this._prefs));
     const L = computeLayout(this._width || 500, this._height, {
       gridRings: gridRings(vm),
       homeRings: vm.home.mix.length ? 1 : 0,
+      centre: pie,
     });
+    const P = pie ? pieLayout(L, vm.devices.length) : undefined;
 
     return html`
       <ha-card>
         <div class="canvas ${L.narrow ? 'narrow' : ''}">
-          ${this._renderFlows(vm, L)}
+          ${this._renderFlows(vm, L, P)}
           <div class="header">
             ${this._config.title ? html`<span class="title">${this._config.title}</span> · ` : nothing}${periodLabel(
               w,
@@ -319,13 +398,13 @@ export class EnergieEauCard extends LitElement {
               dayTimeZone(this._hass),
             )}
           </div>
-          ${this._renderNodes(vm, L, lang, t)}
+          ${this._renderNodes(vm, L, lang, t, P)}
         </div>
       </ha-card>
     `;
   }
 
-  private _renderFlows(vm: ViewModel, L: Layout): TemplateResult {
+  private _renderFlows(vm: ViewModel, L: Layout, P?: PieLayout): TemplateResult {
     // Out of the present: flows coloured where there was consumption, no dots.
     const animate = this._config?.animation !== false && vm.live;
     const v = (power: number | null, energy: number | null) => (vm.live ? power : energy);
@@ -402,7 +481,13 @@ export class EnergieEauCard extends LitElement {
       ${vm.solar ? flow(L.paths.solar, 'var(--eec-solar)', v(vm.solar.power, vm.solar.energy)) : nothing}
       ${flow(L.paths.grid, 'var(--eec-grid)', v(vm.grid.power, vm.grid.energy))}
       ${flow(L.paths.water, 'var(--eec-water)', v(vm.water.flow, vm.water.volume), false, WATER_FLOW_MAX)}
-      ${vm.devices.map((d, i) => flow(L.paths.devices[i], deviceColor(d), v(d.power, d.energy), d.other))}
+      ${P
+        ? svg`${flow(P.path, 'var(--eec-home)', v(vm.home.power, vm.home.energy))}
+            ${pieSlices(vm, P).slices.map(({ device: d, start, share }) =>
+              share ? flow(pieSpoke(P, start, share), deviceColor(d), v(d.power, d.energy), d.other) : nothing,
+            )}
+            <circle class="hub" cx=${P.cx} cy=${P.cy} r="4"></circle>`
+        : vm.devices.map((d, i) => flow(L.paths.devices[i], deviceColor(d), v(d.power, d.energy), d.other))}
       ${low !== null && low > 0
         ? ring(L.grid.x, L.grid.y, RR, [{ color: 'var(--eec-low-carbon)', start: 0, share: low }], true)
         : nothing}
@@ -411,7 +496,7 @@ export class EnergieEauCard extends LitElement {
     </svg>`;
   }
 
-  private _renderNodes(vm: ViewModel, L: Layout, lang: string, t: ReturnType<typeof strings>) {
+  private _renderNodes(vm: ViewModel, L: Layout, lang: string, t: ReturnType<typeof strings>, P?: PieLayout) {
     const node = (
       p: { x: number; y: number },
       color: string,
@@ -465,7 +550,7 @@ export class EnergieEauCard extends LitElement {
         </div>`
       : nothing;
 
-    const devices = vm.devices.map((d, i) => {
+    const devices = P ? this._renderPie(vm, P, lang, t, order) : vm.devices.map((d, i) => {
       const p = L.devices[i];
       const name = d.other ? t.others : d.name;
       const detail = order(formatPower(lang, d.power), formatEnergy(lang, d.energy)).filter(Boolean).join(' · ');

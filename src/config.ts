@@ -9,6 +9,8 @@ export type DevicesSort = 'energy' | 'power';
 export type WaterUnit = 'L' | 'm3';
 /** energy: the devices of the Energy dashboard, read again each hour; list: the `devices` list. */
 export type DevicesSource = 'energy' | 'list';
+/** bubbles: one circle per device; pie: a donut of the devices' shares with its legend. */
+export type DevicesDisplay = 'bubbles' | 'pie';
 
 export interface DeviceConfig {
   name?: string;
@@ -46,6 +48,7 @@ export interface EnergieEauCardConfig {
   devices_sort?: DevicesSort;
   /** Default: list when `devices` is given, else energy. */
   devices_source?: DevicesSource;
+  devices_display?: DevicesDisplay;
   /** What a click on the house does: more-info (default), none, navigate, url… */
   home_tap_action?: ActionConfig;
   grid: {
@@ -79,6 +82,7 @@ export interface NormalizedConfig extends EnergieEauCardConfig {
   animation: boolean;
   devices_sort: DevicesSort;
   devices_source: DevicesSource;
+  devices_display: DevicesDisplay;
   devices: DeviceConfig[];
   grid: {
     power: string;
@@ -198,6 +202,11 @@ export function normalizeConfig(input: unknown): NormalizedConfig {
     tariffs = { preset };
   }
 
+  const display = config.devices_display ?? 'bubbles';
+  if (display !== 'bubbles' && display !== 'pie') {
+    throw new ConfigError('« devices_display » doit valoir bubbles ou pie.');
+  }
+
   let homeTap: ActionConfig | undefined;
   if (config.home_tap_action !== undefined && config.home_tap_action !== null) {
     const a = config.home_tap_action as Record<string, unknown>;
@@ -226,6 +235,7 @@ export function normalizeConfig(input: unknown): NormalizedConfig {
     animation: config.animation !== false,
     devices_sort: sort,
     devices_source: source,
+    devices_display: display,
     ...(homeTap ? { home_tap_action: homeTap } : {}),
     grid: { power: gridPower, energy: rawEnergy as EnergieEauCardConfig['grid']['energy'], energyList, indexes },
     tariffs,
