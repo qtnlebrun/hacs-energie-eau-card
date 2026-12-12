@@ -149,7 +149,7 @@ export interface PieLayout {
   cy: number;
   radius: number; // middle of the donut's stroke
   thickness: number;
-  /** Flow from the house to the pie: right, up the bus, into the donut's left side. */
+  /** Flow from the house to the pie: right, up the bus, to the donut's centre. */
   path: string;
   legend: { x: number; y: number; width: number; step: number; rows: number };
 }
@@ -171,9 +171,18 @@ export function pieLayout(L: Layout, count?: number): PieLayout {
   const startX = L.homeOut;
   const my = L.home.y;
   const k = Math.min(10, Math.abs(my - cy) / 2);
-  const endX = cx - outer - 4;
-  const path = `M${startX} ${my}H${L.busX - k}Q${L.busX} ${my} ${L.busX} ${my - k}V${cy + k}Q${L.busX} ${cy} ${L.busX + k} ${cy}H${endX}`;
+  // Ends at the donut's centre, where a spoke leaves for each slice.
+  const path = `M${startX} ${my}H${L.busX - k}Q${L.busX} ${my} ${L.busX} ${my - k}V${cy + k}Q${L.busX} ${cy} ${L.busX + k} ${cy}H${cx}`;
   const top = cy + outer + 14;
   const rows = fit;
   return { cx, cy, radius, thickness, path, legend: { x: left, y: top, width: zone, step: PIE_ROW, rows } };
+}
+
+/** Spoke from the donut's centre to the inner edge of a slice, at the slice's middle. */
+export function pieSpoke(P: PieLayout, start: number, share: number): string {
+  const angle = (start + share / 2) * 2 * Math.PI; // from the top, clockwise
+  const inner = P.radius - P.thickness / 2 - 3;
+  const x = P.cx + inner * Math.sin(angle);
+  const y = P.cy - inner * Math.cos(angle);
+  return `M${P.cx} ${P.cy}L${x.toFixed(1)} ${y.toFixed(1)}`;
 }

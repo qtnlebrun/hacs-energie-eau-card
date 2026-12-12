@@ -168,6 +168,9 @@ export const styles = css`
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  svg.flows .hub {
+    fill: var(--eec-home);
+  }
   svg.pie {
     position: absolute;
     overflow: visible;

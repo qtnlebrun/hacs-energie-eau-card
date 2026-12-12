@@ -369,6 +369,10 @@ describe('energie-eau-card devices as a pie chart', () => {
     expect(rows.length).toBeGreaterThan(4); // more than the 3 + « Autres » of the bubbles
     expect(rows[rows.length - 1]).toBe('Autres');
     expect(el.shadowRoot!.querySelectorAll('svg.pie .slice').length).toBeGreaterThan(0);
+    // « Autres » has its own segment, and each slice its spoke from the centre.
+    const slices = [...el.shadowRoot!.querySelectorAll('svg.pie .slice')];
+    expect(slices[slices.length - 1].getAttribute('stroke')).toBe('var(--eec-others)');
+    expect(el.shadowRoot!.querySelector('svg.flows .hub')).not.toBeNull();
   });
 
   it('opens a device from its legend row', async () => {
